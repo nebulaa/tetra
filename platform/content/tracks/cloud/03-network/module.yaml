@@ -1,0 +1,27 @@
+title: Network security
+level: intermediate
+summary: >-
+  How traffic gets in, moves around and gets out of a VPC. Security groups and network ACLs,
+  private connectivity to AWS services, protection at the edge, and control of outbound traffic.
+boss:
+  questions:
+    - q: >-
+        Design the network for a three-tier web application in AWS, with a load balancer, application
+        servers and a database. Say what sits in which subnet and what each security group allows.
+      rubric:
+        - Only the load balancer is in public subnets, with application servers and database in private subnets
+        - The application security group allows inbound only from the load balancer's security group
+        - The database security group allows inbound only from the application security group on the database port
+        - Outbound access for private subnets is deliberate, through NAT, endpoints or a firewall, not open by default
+      followups:
+        - Why reference a security group as the source instead of a CIDR range?
+    - q: >-
+        An instance in a private subnet is compromised. What network controls limit what the attacker can
+        do next, both inside the VPC and towards the internet?
+      rubric:
+        - Tight security groups between tiers limit lateral movement to what the instance legitimately talks to
+        - Egress controls such as restricted outbound rules, a network firewall or DNS firewall limit command and control and exfiltration
+        - VPC endpoint policies limit which AWS resources can be reached through private endpoints
+        - VPC Flow Logs and DNS query logs provide detection and evidence
+      followups:
+        - The instance only needs to reach S3. How do you allow that and nothing else?

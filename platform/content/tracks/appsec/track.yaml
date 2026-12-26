@@ -1,0 +1,49 @@
+title: Application Security
+tagline: "Find weaknesses in software and fix them for good"
+description: >-
+  How web applications and APIs are broken and repaired, from access control and login through injection and the
+  browser, up to designing features safely and reading code for risk. The examples use short pieces of Python and
+  JavaScript that you can follow without knowing either well.
+order: 1
+boss:
+  scenarios:
+    - q: >-
+        You join a company whose web application was written quickly by a small team. Customers share one database, passwords
+        are stored as unsalted SHA-256, and there has never been a security review. You have three engineers for one quarter.
+        How do you find out what is wrong, and what do you fix first?
+      rubric:
+        - Starts by learning what the application does, what data it holds and where strangers can reach it, instead of running a scanner first
+        - Tests separation between customers early, because one missing check exposes everybody, and looks for a fix in one shared place
+        - Moves passwords to a slow, salted algorithm such as Argon2id without forcing everyone to reset at once, for example by wrapping old hashes or upgrading at login
+        - Orders the rest by how easily it can be reached and how much it would cost, and says what will wait
+        - Leaves something lasting behind, such as tests, safer defaults or a review habit, so the same mistakes do not return
+      followups:
+        - You find that any customer can read any other customer's invoices. Who do you tell, and in what order?
+        - The team can only change one thing this week. What is it?
+        - How would you show in three months that the application is safer?
+    - q: >-
+        A product team is adding a feature that lets customers connect the application to a web address of their choice, and
+        sends their data there when something happens. They launch in three weeks. Review the design with me.
+      rubric:
+        - Notices that the server will call addresses chosen by strangers, and stops it reaching internal systems, checking the address actually connected to and any redirect
+        - Signs each message so the receiver can check who sent it, with a timestamp against replay, and a secret per customer
+        - Sends as little data as possible, and only to addresses that someone with the right role in that customer has set up
+        - Limits retries, time and size, so that a slow or hostile receiver cannot hurt the service
+        - Turns the review into a short list with what must be done before launch and what can follow
+      followups:
+        - A customer's address starts pointing at your internal network a week after they registered it. What happens?
+        - How does a customer change the signing secret without losing messages?
+        - The team says that only trusted customers will use this. What do you answer?
+    - q: >-
+        A researcher writes to say that they can take over any account in your product. Their message has few details and asks
+        for money. It is Friday afternoon. Take me from that message to the point where you would call it finished.
+      rubric:
+        - Takes the report seriously and answers politely, asks for the steps, and does not treat the researcher as an enemy
+        - Reproduces the problem with test accounts, and checks the places account takeover usually comes from, such as recovery, sessions and changes of address
+        - Stops the harm first with a small change, then fixes the cause and looks for the same mistake elsewhere
+        - Searches the logs for earlier use of the weakness, and involves the people who decide about telling customers and authorities
+        - Closes with a test that fails without the fix, a word to the researcher, and a change that makes the mistake harder to repeat
+      followups:
+        - You cannot reproduce it. What now?
+        - The logs only go back two weeks. What do you tell customers?
+        - Should you pay?

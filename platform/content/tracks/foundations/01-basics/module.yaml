@@ -1,0 +1,27 @@
+title: Basics
+level: beginner
+summary: >-
+  The three tools every track assumes (a shell, git, HTTP), how to threat model a
+  simple system, and the core vocabulary of confidentiality, integrity, availability and least privilege.
+boss:
+  questions:
+    - q: >-
+        Here is a data flow. Browser, then HTTPS to an API server, then TCP to a database. Name the trust
+        boundaries, then pick one boundary and say what could go wrong there and which control addresses it.
+      rubric:
+        - Names the boundary between the browser or internet and the API, and the boundary between the API and the database
+        - Explains that input crossing a boundary cannot be trusted and must be validated or authorized
+        - Gives a concrete threat at one boundary, such as injection, spoofed identity or an over-privileged database user
+        - Names a matching control, such as parameterized queries, authentication and authorization checks, or least privilege
+      followups:
+        - Which CIA property does your chosen threat hit?
+    - topic: linux-git-http
+      q: >-
+        An application logs every incoming request with all of its headers. What is the problem, who can
+        exploit it, and what is the fix?
+      rubric:
+        - The Authorization header and cookies carry credentials, so they end up in the logs
+        - Anyone who can read the logs, including log pipelines and other teams, can replay the session
+        - Fix is to redact or omit credential-bearing headers before logging
+      followups:
+        - The token was already logged for a month. What else has to happen?

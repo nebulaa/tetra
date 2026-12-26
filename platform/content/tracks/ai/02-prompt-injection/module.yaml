@@ -1,0 +1,39 @@
+title: Prompt injection
+level: intermediate
+summary: >-
+  The defining vulnerability of LLM applications. How direct injection and jailbreaks work, why
+  indirect injection through documents and tool results is the more serious problem, and which
+  defences reduce the risk and which only appear to.
+boss:
+  questions:
+    - q: >-
+        A developer says "we solved prompt injection, our system prompt tells the model to never follow
+        instructions in documents, and we tested it against fifty attacks". Explain what is wrong with
+        that claim and what you would ask them to do instead.
+      rubric:
+        - Instructions in a system prompt are a request to the model, not an enforced boundary, and can be overridden
+        - Passing a fixed set of tests does not show robustness against an adaptive attacker who can try many variations
+        - No known defence reliably prevents prompt injection, so the design must assume it will sometimes succeed
+        - Asks for controls that limit impact, such as least-privilege tools, human approval for sensitive actions, isolation of untrusted content, and output handling
+      followups:
+        - What does "assume it will succeed" change about how you design the tools?
+    - q: >-
+        A browser assistant can read the page the user is on and click buttons for them. A user visits a
+        forum page containing hidden text addressed to the assistant. Describe what could happen and
+        how you would design the assistant to limit it.
+      rubric:
+        - The hidden text is indirect prompt injection, entering the context as page content
+        - The assistant may follow it and act with the user's logged-in sessions, such as sending messages or changing settings
+        - Limit by requiring user confirmation for consequential actions, shown in a way the page cannot spoof
+        - Limit by restricting which sites and actions the assistant can touch, and separating reading untrusted pages from acting on trusted ones
+      followups:
+        - Why is asking the user to confirm every single click not a workable answer?
+    - topic: defenses
+      q: Compare input filtering, prompt hardening and architectural isolation as defences. Which would you rely on, and for what?
+      rubric:
+        - Input filters and classifiers catch known patterns and raise attacker cost but can be evaded
+        - Prompt hardening such as delimiters and explicit instructions helps with accidental and unsophisticated cases only
+        - Architectural isolation limits what a successful injection can do, by restricting privileges and data flows
+        - Relies on architecture for security guarantees and uses the other two as additional layers
+      followups:
+        - Give a concrete example of an architectural control for an email assistant.

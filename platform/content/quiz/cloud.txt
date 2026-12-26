@@ -1,0 +1,96 @@
+## foundations.shared-responsibility
+You run a database on EC2. Who patches its operating system? | You | AWS | The database vendor, automatically | On EC2 the guest operating system is the customer's job.
+Which is always yours, however managed the service? | Who gets access to your data | The physical servers | The hypervisor | Only you know who should read your data.
+Where do most cloud incidents come from? | Customer configuration and leaked credentials | Flaws in AWS hardware | Break-ins at AWS data centres | Public storage and leaked keys are customer-side mistakes.
+## foundations.accounts-and-scps
+What does a service control policy grant? | Nothing, it only sets a maximum | Full access to the accounts below it | Read access for the security team | An SCP is a ceiling; an allow must still come from an identity or resource policy.
+Which account is not limited by SCPs? | The management account | The production account | The sandbox account | SCPs never restrict the management account, so keep workloads out of it.
+Why use separate accounts? | They limit how far a mistake or stolen key can spread | They make API calls faster | They remove the need for IAM | Nothing crosses accounts unless someone grants it.
+## foundations.threat-modeling-cloud
+What is the control plane? | The cloud API that creates and changes resources | Your application's user traffic | The network between two servers | The control plane is the API that manages resources; the data plane is your application.
+Can stolen AWS credentials be used from outside your network? | Yes, by default the API accepts them from anywhere | No, only from inside your VPC | Only with physical access | The cloud API is reachable from anywhere, so the credential is what matters.
+Which control is usually strongest? | One that prevents the step and is enforced centrally | A wiki page asking teams to be careful | A monthly manual review | A central preventive control does not depend on every team getting it right.
+## iam.policy-evaluation
+No policy mentions a request. What happens? | It is denied | It is allowed | It is allowed for administrators only | Every request starts denied until something allows it.
+One policy allows and another denies the same action. Result? | Denied | Allowed | The newest policy wins | An explicit deny always beats any allow.
+A role reads a bucket in another account. What is needed? | An allow on both sides | An allow on the bucket only | An allow on the role only | Across accounts the caller's side and the resource's side must both agree.
+## iam.roles-and-sts
+What does a role's trust policy say? | Who may assume the role | What the role may do | Where the role's logs go | The trust policy controls who gets in; the permissions policy controls what they can do.
+What kind of credentials does assuming a role give? | Temporary ones that expire | A permanent access key | A console password | STS issues short-lived credentials, so there is nothing permanent to leak.
+What is an external ID for? | Stopping a vendor being tricked into using your role | Naming a role across Regions | Encrypting the session token | The vendor sends your ID, so another customer cannot point it at your account.
+## iam.privilege-escalation
+A user may edit IAM policies but nothing else. How powerful is that? | As good as administrator | Harmless without other rights | Read-only in effect | They can simply grant themselves any permission.
+Why is iam:PassRole with a way to create a function risky? | Their code can run with a stronger role | It deletes the passed role | It makes the function public | PassRole plus code creation runs their code with that role's rights.
+How do you narrow PassRole? | Name the roles and the service that may receive them | Allow it on every role but log it | Require a longer password | Limiting which role goes to which service leaves nothing stronger to borrow.
+## iam.federation-sso
+With single sign-on, what do staff get in AWS? | A temporary role session | A permanent IAM user | A shared access key | AWS trusts the identity provider and issues a session that expires.
+A CI system uses OIDC to reach AWS. What must the trust policy check? | The subject, naming repository and branch or environment | Only that the token is signed by the CI platform | The size of the repository | The platform signs tokens for everyone, so only the subject shows the token is yours.
+Why keep a few emergency identities outside federation? | The identity provider can fail | They are cheaper | Federation cannot grant admin rights | If the provider is down you still need a way in.
+## network.vpc-security-groups
+What makes a subnet public? | A route to an internet gateway | Its name | Having many servers in it | The route to the internet gateway is what defines a public subnet.
+How do security groups treat replies? | They are allowed without a rule | They need their own inbound rule | They are always blocked | Security groups are stateful, so replies are remembered.
+Best way to give a shell on a private server? | Session Manager, with no inbound port | SSH open to the world with keys | A public address and a strong password | Session Manager uses IAM, records the session and needs no inbound port.
+## network.private-connectivity
+Which services does a gateway endpoint serve? | S3 and DynamoDB | Every AWS service | Only EC2 | Gateway endpoints exist only for S3 and DynamoDB.
+What does a new endpoint policy allow by default? | Everything | Nothing | Only your own account | The default policy is wide open until you narrow it.
+How can a bucket refuse stolen credentials used elsewhere? | Require requests to come through your endpoint | Turn on versioning | Encrypt it with S3 keys | Credentials used from elsewhere do not come through your endpoint.
+## network.edge-protection
+What does a web application firewall usually miss? | A normal-looking request for someone else's record | A well-known attack string | A flood from one address | A WAF matches patterns and cannot know who owns a record.
+Attackers reach the origin server directly. What follows? | The edge protection is bypassed | CloudFront blocks them anyway | The request is queued | Traffic that skips the edge never meets its rules.
+How should a new WAF rule start? | Counting only, then blocking once tuned | Blocking at once everywhere | Switched off until an attack | Counting first shows false alarms before they block real users.
+## network.egress-control
+What does a NAT gateway filter outbound? | Nothing | All unknown sites | Only uploads | A NAT gateway hides addresses but filters nothing.
+Why limit outbound connections? | Attackers need them to fetch tools and take data | It stops inbound scans | It encrypts traffic | Cutting outbound connections stops most of what follows a break-in.
+Which route can carry data out past security groups? | DNS lookups to the built-in resolver | Return traffic to the load balancer | Time zone settings | Data can be hidden in looked-up names, and security groups do not filter the resolver.
+## data.s3-security
+What does Block Public Access do? | Refuses public policies and ACLs, whatever a bucket says | Encrypts public objects | Logs every public read | It overrides any bucket setting that would open public access.
+Does default S3 encryption protect a public bucket? | No, readers get decrypted files | Yes, they get only ciphertext | Yes, if the file is large | S3 decrypts for anyone allowed to read, including the public.
+Are object reads recorded by CloudTrail by default? | No, data events must be turned on | Yes, always and free | Only for encrypted objects | Object reads are data events, which are off and cost extra.
+## data.kms-encryption
+In envelope encryption, what encrypts the file? | A data key, itself encrypted by the KMS key | The KMS key directly, after upload | The user's password | The data key encrypts the file, and KMS only ever handles that small key.
+What controls who may use a KMS key first of all? | Its key policy | The bucket name | The VPC route table | IAM policies count only if the key policy says so.
+An application with key and data access is hijacked. Does encryption help? | No, it decrypts as usual | Yes, the data stays sealed | Yes, the key deletes itself | Encryption protects against access without the key, not misuse of one that has it.
+## data.secrets-management
+What is the best secret for reaching AWS from a server? | None: use a role | A long key in a config file | A key in an environment variable | A role gives temporary access with nothing to store.
+A secret was pushed to Git. First step? | Replace it | Rewrite history and keep using it | Make the repository private | The old value is in the history and every copy, so it must stop working.
+Why one secret per service? | A leak stays small and is easy to change | It saves storage cost | Services start faster | Each secret has one reader, so one leak exposes one service.
+## compute.ec2-imds
+What can the instance metadata service hand out? | The role's temporary credentials | The root account password | Other accounts' keys | Any process on the instance can ask it for the role's credentials.
+Which attack abuses it through your application? | Server-side request forgery | SQL injection into a report | Password guessing | The server is tricked into fetching the metadata address for the attacker.
+Why does IMDSv2 help? | It needs a token fetched with a PUT first | It encrypts the disk | It removes the role | A simple URL-fetching flaw cannot send the PUT and header needed.
+## compute.lambda-security
+Is an event from another AWS service trusted input? | No, its content may come from a stranger | Yes, AWS has checked it | Yes, if it is JSON | The text in an event may have been chosen by anyone.
+Why one role per function? | A shared role gives each the powers of all | It makes cold starts faster | AWS requires it | Separate roles keep one flawed function from using the others' rights.
+What may survive between calls? | Files in /tmp and global variables | Nothing at all | Only the logs | Warm environments are reused between calls.
+## compute.containers
+What separates containers on one host? | The operating system, with one shared kernel | A separate kernel for each | Separate physical processors | Containers are fenced processes on the same kernel.
+Which setting most nearly hands over the host? | Privileged mode | A read-only file system | Running as a non-root user | Privileged mode removes most of the fence.
+Who patches the libraries inside your image? | You | AWS | The registry | AWS does not change what you put in your image.
+## compute.kubernetes
+What can someone who may create pods often get? | The namespace's secrets and service accounts | Only CPU time | Read-only dashboards | A pod can mount secrets and run as any service account in its namespace.
+Can an RBAC rule deny what another grants? | No, RBAC only allows | Yes, deny wins | Yes, if it is newer | RBAC has no deny rules, so grants only add up.
+By default, which pods can reach each other? | All of them | Only those in one namespace | None | Pods can all talk until a network policy says otherwise.
+## detection.cloudtrail-config-guardduty
+Which service records who called which AWS API? | CloudTrail | Config | GuardDuty | CloudTrail records API calls; Config records settings; GuardDuty spots threats.
+Which keeps the history of a resource's settings? | Config | CloudTrail Insights only | Shield | Config stores how each resource looked over time.
+Does GuardDuty know what is odd for your business? | No, you must write those detections | Yes, it learns your rules | Only after a support ticket | GuardDuty knows common attack behaviour, not your business.
+## detection.logging-architecture
+Where should audit logs be kept? | In a separate, locked-down account | On the server that made them | In the same account, to save cost | Whoever breaks into one account cannot then erase the evidence.
+What stops logs being deleted early, even by admins? | Object Lock in compliance mode | Encryption | Longer file names | In compliance mode nobody, not even the root user, can delete a locked version before its retention ends.
+How do you test a detection? | Cause the event and see the alert arrive | Read the rule twice | Wait for a real attack | Only an end-to-end test shows the alert really arrives.
+## detection.incident-response
+A server is compromised. What first? | Contain it without destroying evidence | Terminate it at once | Email all customers | Terminating loses memory and files you need to learn what happened.
+Stolen role sessions are in use. What ends them? | A policy refusing sessions issued before now | Deleting the CloudTrail trail | Restarting the load balancer | Sessions cannot be deleted, only denied by their issue time.
+After containment, what else must you look for? | New users, keys, roles and other footholds | Only the original flaw | The attacker's home address | Attackers often leave another way back in.
+## architecture.landing-zones
+What is the strongest isolation boundary in AWS? | A separate account | A tag | A subnet | Nothing crosses an account boundary unless it is granted.
+What should run in the management account? | As little as possible | Production, for better control | All logging tools and test apps | SCPs do not limit it, so anything running there is exposed.
+How should accounts be grouped into units? | By the rules they need | By department chart | By Region only | Units exist to apply shared rules, not to copy the org chart.
+## architecture.guardrails
+How does a preventive control differ from a detective one? | It stops the act; the other notices it later | It is cheaper to run | It only logs | Prevention leaves no gap; detection leaves a window until someone acts.
+Do pipeline checks cover someone using the console? | No, cloud-side rules are needed | Yes, all changes pass the pipeline | Only for administrators | Console and stolen-key actions never pass through a pipeline.
+What suggests a rule needs changing? | Many requests for the same exception | Nobody complaining | It was written last year | Repeated requests show the rule blocks real work.
+## architecture.tradeoffs
+What should set fix priority? | Likelihood of use here and the damage | The scanner's score alone | The age of the finding | A scanner score ignores where the flaw sits and what it guards.
+Who should accept a risk? | The person who answers for the damage | Any engineer | The scanning tool | Accepting risk belongs to whoever bears the consequences.
+Thirty findings share one cause. Best move? | Fix the cause, such as a default | Close them one by one | Raise the alert threshold | One root-cause fix closes these and prevents the next ones.

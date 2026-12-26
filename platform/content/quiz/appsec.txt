@@ -1,0 +1,96 @@
+## access-control.object-level-checks
+A signed-in user changes an order ID in the address. What must the server check? | That this order belongs to this user | Only that they are signed in | That the ID is a number | Signing in does not say which records are yours.
+Do long random IDs replace an ownership check? | No, they can leak | Yes, they cannot be guessed | Yes, over HTTPS | IDs leak through links and logs, so they only slow attackers.
+How do you test for the flaw? | Replay one account's request as another account | Run a port scan | Try a longer password | If the second account can do it, the ownership check is missing.
+## access-control.roles-and-functions
+The admin button is hidden. Is the function protected? | No, the server must check the role | Yes, users cannot see it | Yes, if the script is minified | Anyone can send the request without using the button.
+What should happen to an endpoint with no rule? | It is refused | It is allowed | It is allowed for signed-in users | Deny by default turns a forgotten rule into a bug report, not a leak.
+A user adds "role": "admin" to a profile update. What prevents harm? | Accepting only listed fields | A stronger password | Using POST instead of GET | Copying every field lets the sender set ones they should not.
+## access-control.tenant-isolation
+Where should the customer ID come from? | The server's session | A request header | A hidden form field | Anything in the request can be changed by the sender.
+What can row-level security do? | Refuse other customers' rows even if a query forgets | Encrypt the backups | Speed up each query | The database applies the rule itself to every query.
+Besides tables, where can customers' data mix? | Caches, search indexes and exports | Only in the login page | Nowhere else | Those stores hold everyone's data and do not know your query filter.
+## authentication.passwords-and-mfa
+What is credential stuffing? | Trying passwords leaked from other sites | Guessing all short passwords | Filling a database with fake users | People reuse passwords, so leaked lists work on other sites.
+How should passwords be stored? | With a slow, salted password hash | Encrypted with one key | With a fast SHA-256 hash | Slow salted hashes make guessing stolen hashes expensive.
+Why do passkeys resist phishing? | They only work on the real site's address | They are very long | They change every minute | The browser will not offer a passkey to a look-alike site.
+## authentication.sessions-and-cookies
+When should a new session ID be issued? | At every login | Once per browser | Never, to keep users signed in | A new ID stops an attacker's planted value from becoming signed in.
+What does HttpOnly do? | Stops scripts reading the cookie | Forces encryption | Blocks all other sites | HttpOnly hides the cookie from JavaScript.
+What does a proper logout do? | Ends the session on the server | Only removes the cookie in the browser | Closes the tab | A copied cookie still works unless the server ends the session.
+## authentication.account-recovery
+A good reset link is: | random, short-lived and usable once | the user ID in Base64 | valid until the next login | The link stands in for the password, so it must be hard to guess and short-lived.
+What should the reset form say for an unknown address? | The same as for a known one | That no account exists | That the address is wrong | A different answer tells strangers who has an account.
+The reset link is built from the request's Host header. Risk? | A real email can point to an attacker's site | The email is slow | The link is too long | The sender controls the Host header, so the link must use a fixed address.
+## injection.sql-injection
+Why does SQL injection happen? | User text is joined into the query string | The database is unencrypted | The password is weak | The database cannot tell the user's text from your query.
+What is the main fix? | Parameterised queries | Hiding error messages | Removing quote marks by hand | Placeholders fix the query's meaning before values arrive.
+A user chooses the sort column. How to handle it? | Pick it from a fixed list in code | Pass it as a value placeholder | Escape the spaces | Column names cannot be placeholders, so allow only known ones.
+## injection.commands-and-templates
+Safest way to run a program with a user's file name? | Pass arguments as a list, with no shell | Quote it and run it in a shell | Remove semicolons only | Without a shell, punctuation in the name means nothing.
+A file name begins with a dash. Risk? | It is read as an option | It is deleted | It breaks encryption | Programs treat leading dashes as options unless told otherwise.
+Why not let users write server templates? | They may run code on the server | They load slowly | They cannot use loops | Template engines can often reach the language underneath.
+## injection.ssrf-and-unsafe-parsing
+What does SSRF let an attacker use? | The server's place in the network | The victim's keyboard | The database's disk space | Internal services often trust requests coming from the server.
+Loading untrusted data with Python's pickle can: | run code | only raise an error | only use memory | Unpickling can call any function the data names.
+Best control when the destinations are known? | Allow only those | Block the word localhost | Require HTTPS | An allow-list does not depend on spotting every bad address.
+## browser.cross-site-scripting
+Whose browser runs injected script? | Everyone's who views the page | The attacker's only | The server's | The script runs for each viewer with that viewer's session.
+What is the main defence? | Encoding output for where it lands | Limiting input length | Using HTTPS | Encoding for the context makes input show as text, not code.
+Users may post rich HTML. What do you do? | Clean it with a maintained allow-list library | Remove the word script | Trust signed-in users | Home-made filters miss tricks a maintained library handles.
+## browser.csrf-and-cors
+Why does request forgery work? | The browser adds your cookies automatically | The attacker reads your password | The site has no HTTPS | Cookies are sent even when another site started the request.
+What is CORS? | Permission for another site to read answers | A firewall that blocks requests | A kind of cookie encryption | CORS relaxes the same-origin rule; it blocks nothing by itself.
+Which defends against forged requests? | A token another site cannot know | A longer URL | A loading spinner | Another site cannot read the token, so it cannot include it.
+## browser.csp-and-headers
+How does a nonce-based policy stop injected scripts? | They lack the fresh random number | They are deleted by the server | They are too long | Only scripts carrying this response's nonce are run.
+How do you introduce a strict policy safely? | Report-only first, then enforce | Enforce everywhere at once | Add unsafe-inline forever | Report-only shows what would break without breaking it.
+What does HSTS do? | Keeps browsers on HTTPS | Blocks framing | Hides the server version | HSTS tells the browser never to use plain HTTP for the site.
+## apis.oauth-and-oidc
+What proves who signed in? | An ID token | An access token | A redirect address | The ID token is about the login; an access token is for calling an API.
+What does PKCE protect against? | Use of a stolen authorisation code | Weak user passwords | SQL injection | The thief lacks the secret needed to swap the code.
+How should redirect addresses be matched? | Exactly, against registered ones | With a wildcard | By domain ending only | Loose matching lets the code be sent somewhere else.
+## apis.jwt-pitfalls
+Is a signed JWT's content secret? | No, anyone holding it can read it | Yes, it is encrypted | Only the header is readable | A signature prevents changes but hides nothing.
+Who should decide which algorithm is accepted? | Your code | The token's header | The user's browser | The attacker writes the token, so it must not choose how it is checked.
+A user is dismissed. Does their JWT stop working? | Not until it expires, unless you keep a list | Yes, at once | Yes, when they close the browser | The server does not look anything up, so the token stays valid.
+## apis.rate-limits-and-abuse
+Why is limiting only by IP address weak? | Attackers have many addresses | Addresses never change | It blocks all APIs | Attackers rotate through thousands of addresses.
+A page size of one million should be: | refused by a maximum | served slowly | cached | Unlimited sizes let one request exhaust the server.
+What is wrong with hard lockout after five failures? | Attackers can lock anyone out | It is too lenient | It needs a database | An attacker can fail five times on purpose for any account.
+## data-protection.cryptography-in-practice
+Which protects nothing? | Base64 encoding | Authenticated encryption | A digital signature | Anyone can decode Base64; there is no key.
+What does AES-GCM add beyond hiding data? | It detects changes | It compresses | It remembers passwords | It refuses data that was altered.
+The key is stored beside the data. Effect? | Encryption gives little protection | It is faster and as safe | Nothing changes for attackers | Whoever steals the data gets the key with it.
+## data-protection.secrets-in-code
+A key is in an old commit of a public repository. What makes you safe? | Cancelling it and making a new one | Deleting the line | Renaming the file | Copies already exist, so only making the key useless helps.
+How should a service on a cloud platform get access? | Short-lived credentials from its identity | A key compiled into the build | A key in a README | There is nothing long-lived to steal or commit.
+Where is scanning most useful? | Before the push is accepted | Once a year | After deployment only | Stopping the push means the secret never gets into history.
+## data-protection.sensitive-data-in-logs
+Best way to keep secrets out of logs? | Log only named fields | Block a list of bad words | Log whole requests and clean monthly | A block-list always misses the next secret.
+A user name contains a line break. Risk? | It can forge a log line | It encrypts the log | It deletes old logs | The break makes the text look like a separate entry.
+What should an audit log hold? | Who did what to which record | Every request body | Passwords, to help debugging | That answers investigations without storing sensitive content.
+## secure-design.threat-modeling
+Which is one of the four basic questions? | What can go wrong? | Which vendor do we buy? | How fast is it? | The four: what are we building, what can go wrong, what will we do, did we do well.
+Where do threats cluster? | Where data crosses trust levels | Inside one function | In the style sheets | Crossing from less trusted to more trusted is where checks are needed.
+When should you do it? | Early and again on big changes | Only after an incident | Once, at launch | Early changes are cheap, and big changes bring new threats.
+## secure-design.business-logic-flaws
+A shop takes the price from the browser. Problem? | The buyer can change it | It is slow | It breaks caching | Anything sent by the browser can be edited.
+Two requests spend the same balance at once. Fix? | Make check and change one atomic step | Add a loading icon | Use a longer ID | Separate check and change let both requests pass the check.
+Can scanners reliably find business logic flaws? | No, they do not know the rules | Yes, always | Yes, with more time | A scanner has no idea what the rule should be.
+## secure-design.safe-defaults
+A permission check fails with an error. What should happen? | Access is refused | Access is allowed | The user decides | Failing open lets errors become access.
+Why do defaults matter most? | Most people never change them | They cannot be changed | They are encrypted | The default is the decision for everyone who never chooses.
+Which is safest to do with an unused feature? | Remove it | Hide its menu item | Document it | Code that is not there cannot be attacked.
+## code-review.reading-code-for-risk
+What should you learn first about a change? | What it is for and who can use it | Its line count | The author's seniority | Without the purpose you cannot see what should not be allowed.
+What is often the worst flaw in a diff? | A missing check | A long variable name | Extra whitespace | Missing things are easy to overlook and often serious.
+How should review comments be written? | About the code, with risk and fix | About the person | As a bare "no" | Comments on the code, with a fix, get acted on.
+## code-review.judging-findings
+A scanner reports a flaw. First question? | Can a stranger reach and control it? | Who wrote the scanner? | How old is the file? | Reachability and control decide whether it matters here.
+What should a suppression include? | A reason others can check | Only the words false positive | Nothing | Others need to verify why it was dismissed.
+A clean scan means: | no known pattern was found | the code is secure | access control is correct | Scanners miss what has no recognisable pattern.
+## code-review.a-fix-that-lasts
+An attacker's exact input is now blocked. Is it fixed? | No, fix why the code allowed it | Yes | Yes, if logged | A small change to the input gets around a block on one example.
+What proves a fix and keeps it? | A test that failed before and passes after | A comment | A screenshot | The test shows the attack is closed and stays closed.
+After fixing, what next? | Search for the same pattern elsewhere | Delete the logs | Close the repository | The same mistake is usually made more than once.

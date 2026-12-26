@@ -1,0 +1,27 @@
+title: Pipeline basics
+level: beginner
+summary: >-
+  A pipeline can change production, reads every secret it needs and runs code from many people. That makes it one of the most powerful
+  accounts in the company. Learn how it works, think like someone who wants to use it, and protect the source it starts from.
+boss:
+  questions:
+    - q: >-
+        Explain to a finance director, without technical words, why the build system deserves as much protection as the production system.
+      rubric:
+        - It can change what customers use, so whoever controls it controls the product
+        - It holds keys to many other systems at once
+        - A change made there reaches every customer looking like a normal update
+        - Uses an everyday comparison, and says what protection costs or avoids
+      followups:
+        - They ask how likely this is. What do you say?
+    - topic: threat-modeling-ci-cd
+      q: >-
+        You get one hour with the team that owns a deployment pipeline. Which five questions do you ask, and what answer to each would worry you?
+      rubric:
+        - Asks who can change what the pipeline runs, and whether a second person has to agree
+        - Asks which secrets each job can read, and what they open
+        - Asks whether code from strangers ever runs there, and where
+        - Asks what is taken from outside during the build, and how it is fixed to a version
+        - Asks who would notice an unusual run
+      followups:
+        - The answer to all five is "we don't know". Where do you begin?

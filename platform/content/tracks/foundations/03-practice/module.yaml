@@ -1,0 +1,27 @@
+title: Finding and fixing
+level: beginner
+summary: >-
+  How weaknesses are named and ranked, and what a team does to notice an attack and recover from it.
+boss:
+  questions:
+    - topic: vulnerabilities-and-risk
+      q: >-
+        A scanner reports 400 findings on a Friday, 30 of them rated critical. You have one engineer. How do you
+        choose what to do first?
+      rubric:
+        - Severity alone is not risk
+        - Look at what is exposed to attackers and what the system holds
+        - Give priority to flaws known to be exploited, for example those in the CISA KEV list
+        - Fix or mitigate the few that matter, and record a decision for the rest
+      followups:
+        - A medium finding is being exploited now. Where does it go?
+    - topic: logging-and-response
+      q: >-
+        An access key for your cloud account appears in a public repository. What do you do, in order?
+      rubric:
+        - Revoke or rotate the key at once, since deleting the file does not help
+        - Check the logs for what the key did and remove anything it created
+        - Tell the people who need to know and record what happened
+        - Fix the cause, for example with secret scanning and short-lived credentials
+      followups:
+        - The logs only go back seven days. What does that change?

@@ -1,0 +1,48 @@
+title: DevSecOps
+tagline: "Secure the pipeline that ships the software"
+description: >-
+  How the machinery that builds and ships software is attacked and defended, from poisoned pull requests and stolen secrets
+  to signed builds, policy gates and safe deployment. The examples use GitHub Actions and AWS. The ideas carry over to
+  GitLab, Jenkins and other clouds.
+order: 3
+boss:
+  scenarios:
+    - q: >-
+        A company has 150 repositories. Every pipeline uses the same cloud key, which has administrator rights. Anyone in engineering
+        can push to main, and actions are taken from the marketplace by tag. You have two engineers and six months. What do you do?
+      rubric:
+        - Starts with what one compromised pipeline can reach, and removes the shared administrator key first
+        - Replaces it with short-lived credentials for each repository and environment, with narrow rights
+        - Protects main and production with review and approval, and protects the workflow files themselves
+        - Pins outside actions to fixed versions, limits which may be used, and keeps them updated
+        - Builds shared templates and moves teams over in steps, instead of asking 150 owners to do it by hand
+      followups:
+        - Which twenty repositories would you begin with, and how do you choose them?
+        - A team says that its deployment breaks without the old key. What now?
+        - How do you know after six months that nobody has gone back?
+    - q: >-
+        News breaks that a popular build action was taken over last night, and that it printed secrets into build logs for nine hours. Your
+        company uses it somewhere. Take me through the first day.
+      rubric:
+        - Finds out which workflows used it, in which version and in which runs during those hours
+        - Stops further runs, and replaces every secret those runs could reach, the most powerful first
+        - Searches cloud and registry logs for use of those credentials, and checks what was published in that time
+        - Treats artifacts built in that window as suspect, and builds them again from a known state
+        - Ends with changes that make the next one smaller, such as pinning, fewer secrets for each job and limits on outgoing traffic
+      followups:
+        - Your logs are public. Does that change the order?
+        - You had pinned the action to a commit. Are you done?
+        - What would have to be prepared today for this to take two hours?
+    - q: >-
+        A customer in a regulated industry asks you to prove that the software you ship is what your engineers wrote, and that nobody changed it
+        on the way. What do you show them, and what do you have to admit?
+      rubric:
+        - Shows a chain from reviewed source through an isolated build to a signed artifact, with a statement about how it was built
+        - Explains that the deployment checks this statement, since a signature nobody checks proves nothing
+        - Names who could still get round it, such as administrators or a compromised build system, and how that would be seen
+        - Admits that this does not show that the source or its dependencies are free of flaws
+        - Uses a known framework such as SLSA to say how far they are, without claiming more than is true
+      followups:
+        - What does a list of components add to this, and what does it not?
+        - They ask you to have it by next month. What is realistic?
+        - Which part would you be least comfortable defending?

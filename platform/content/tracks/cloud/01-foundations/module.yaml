@@ -1,0 +1,30 @@
+title: Cloud foundations
+level: beginner
+summary: >-
+  Who secures what in the cloud, how AWS accounts and organizations form the outermost boundary,
+  and how to threat model a workload when the control plane itself is an attack surface.
+boss:
+  questions:
+    - q: >-
+        Your team runs a web app on EC2 with data in RDS and files in S3, all in one AWS account. A
+        data leak happens through a publicly readable S3 bucket. Using the shared responsibility model,
+        say who was responsible, then say what account-level structure would have made the mistake
+        harder to make.
+      rubric:
+        - The customer is responsible, because bucket policy and access configuration are customer-side
+        - AWS is responsible for the infrastructure that runs S3, not for how the customer configures access
+        - Account-level Block Public Access would have prevented public exposure regardless of the bucket policy
+        - An organization SCP can stop anyone turning Block Public Access off, and separate accounts limit what a single mistake exposes
+      followups:
+        - Why is a guardrail better here than telling engineers to be careful?
+    - topic: accounts-and-scps
+      q: >-
+        An SCP attached to an OU allows only ec2 and s3 actions. A user in an account in that OU has the
+        AdministratorAccess policy. Can they create an IAM role? Explain how the two policies combine.
+      rubric:
+        - No, the request is denied
+        - An SCP sets the maximum permissions for principals in the account and does not grant anything itself
+        - Effective permissions are the intersection of what the SCP allows and what the identity policy allows
+        - Notes that SCPs do not apply to the management account
+      followups:
+        - What is the risk of running workloads in the management account?

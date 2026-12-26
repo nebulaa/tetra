@@ -1,0 +1,40 @@
+title: IAM
+level: intermediate
+summary: >-
+  IAM decides every API call in AWS. This module covers how a request is evaluated, how roles and
+  temporary credentials replace long-lived keys, how permissions are escalated when IAM itself is
+  writable, and how people and pipelines should sign in.
+boss:
+  questions:
+    - q: >-
+        A developer's role has an identity policy allowing s3 star on all resources. They get AccessDenied
+        reading one bucket in the same account. List the places you would look for the reason, in the order
+        the evaluation logic suggests.
+      rubric:
+        - An explicit deny in any applicable policy, including the bucket policy
+        - A service control policy or resource control policy that does not allow or that denies the action
+        - A permissions boundary on the role or a session policy that does not include the action
+        - Something outside IAM for that resource, such as a KMS key policy that does not let the role decrypt the objects
+      followups:
+        - How would you find out which of those it was without guessing?
+    - q: >-
+        A CI pipeline deploys to AWS using an IAM user's access key stored as a repository secret. The
+        user can create Lambda functions and pass any role. Explain the risks and redesign it.
+      rubric:
+        - A long-lived key can leak through logs, forks or a compromised dependency and works from anywhere until rotated
+        - Passing any role to a new Lambda function is a privilege escalation path to the most powerful role in the account
+        - Replace the key with OIDC federation so the pipeline assumes a role with short-lived credentials, with the trust policy restricted to the specific repository and branch
+        - Scope iam PassRole to the specific roles and service the pipeline needs, and consider a permissions boundary
+      followups:
+        - What exactly in the OIDC trust policy stops another repository from assuming the role?
+    - topic: roles-and-sts
+      q: >-
+        A SaaS vendor asks you to create a role in your account that their AWS account can assume. What do
+        you put in the trust policy and why?
+      rubric:
+        - The principal is the vendor's specific AWS account or role, not a wildcard
+        - A condition requiring an external ID that is unique to you as a customer
+        - The external ID prevents the confused deputy problem, where another of the vendor's customers tricks the vendor into acting on your account
+        - The role's permissions are limited to what the vendor's product needs
+      followups:
+        - Who should choose the external ID, you or the vendor, and why does that matter?

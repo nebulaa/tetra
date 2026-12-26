@@ -1,0 +1,27 @@
+title: Compute and containers
+level: intermediate
+summary: >-
+  Securing the things that run code. EC2 and the instance metadata service, Lambda and its
+  event-driven attack surface, how far containers keep things apart, and Kubernetes itself.
+boss:
+  questions:
+    - q: >-
+        Compare the security responsibilities you take on when you run the same service on EC2, on
+        containers in EKS, and on Lambda.
+      rubric:
+        - On EC2 you own the operating system, patching, host hardening and the instance role
+        - On EKS you additionally own cluster configuration, Kubernetes RBAC, pod isolation and image supply chain
+        - On Lambda AWS manages host and runtime patching, and you own code, dependencies, the execution role and event inputs
+        - In every case identity and permissions of the workload remain your responsibility
+      followups:
+        - Which of the three has the smallest patching burden, and what do you give up for it?
+    - q: >-
+        A container in an EKS pod is compromised through an application bug. What determines how far the
+        attacker gets?
+      rubric:
+        - The pod's AWS permissions, ideally a narrowly scoped role through Pod Identity or IRSA and not the node role
+        - Whether the pod can reach the node's instance metadata and its credentials
+        - Pod security settings such as not running privileged or as root, which limit escape to the node
+        - Network policies limiting which other pods and services it can reach, and Kubernetes RBAC on its service account
+      followups:
+        - Why is letting pods use the node's instance role a problem?

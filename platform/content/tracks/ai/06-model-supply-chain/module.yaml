@@ -1,0 +1,28 @@
+title: Model supply chain
+level: advanced
+summary: >-
+  Where models come from and what can go wrong before they reach you. Unsafe model file formats
+  and provenance, the risks of depending on third-party model APIs, and theft, denial of service
+  and cost abuse against a deployed model.
+boss:
+  questions:
+    - q: >-
+        A data scientist wants to download a popular open-weight model from a public hub and deploy it
+        to production next week. What do you check before agreeing?
+      rubric:
+        - The file format, preferring safetensors over pickle-based formats that can execute code on load
+        - The publisher's identity and reputation, and whether the repository could be a lookalike
+        - Integrity, by pinning a specific revision and verifying hashes
+        - The licence, and an evaluation of the model's behaviour, loaded first in an isolated environment
+      followups:
+        - Scanning says the file is clean. What risks remain?
+    - q: >-
+        Your product depends entirely on one third-party LLM API. What are the security and resilience
+        risks of that dependency, and how do you reduce them?
+      rubric:
+        - Data sent to the provider is subject to their retention, training and access terms
+        - The provider can change or retire a model, altering behaviour your controls were tested against
+        - Outages, rate limits or account compromise at the provider affect you directly
+        - Reduce with contractual data terms, pinned model versions, regression tests on change, key hygiene, and a fallback plan
+      followups:
+        - How would you find out that a model update had weakened one of your safety behaviours?

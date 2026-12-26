@@ -1,0 +1,28 @@
+title: Detection and response
+level: advanced
+summary: >-
+  Knowing what happened and acting on it. What CloudTrail, Config and GuardDuty each tell you,
+  how to build logging an attacker cannot erase, and how incident response works when the
+  evidence and the containment tools are all API calls.
+boss:
+  questions:
+    - q: >-
+        You have CloudTrail, Config and GuardDuty turned on. For each, say what question it answers and
+        give an example of something only that service would tell you.
+      rubric:
+        - CloudTrail answers who did what and when through the API, for example which principal changed a security group
+        - Config answers what a resource's configuration is and how it changed over time, and whether it complies with rules
+        - GuardDuty answers whether activity looks malicious, using threat intelligence and anomaly detection across logs
+        - Recognises they complement each other and none replaces the others
+      followups:
+        - Which one would you turn on first in a brand new account, and why?
+    - q: >-
+        An attacker with administrator access in a workload account wants to cover their tracks. What
+        would they try, and how does a good logging architecture defeat it?
+      rubric:
+        - They would try to stop or delete trails, delete log files, or disable detectors
+        - An organization trail managed from outside the account cannot be changed by member account administrators
+        - Logs are delivered to a separate log archive account the attacker has no access to, with immutability such as Object Lock
+        - SCPs deny disabling logging and detection, and attempts to do so raise alerts
+      followups:
+        - What evidence would still exist even if they succeeded in stopping the trail in one region?

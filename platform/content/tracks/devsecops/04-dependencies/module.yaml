@@ -1,0 +1,28 @@
+title: Dependencies
+level: intermediate
+summary: >-
+  Most of the code you ship was written by people you have never met. Some of it has flaws, and some of it was made to harm you. These two problems need opposite
+  habits, one quick and one patient. Learn to tell them apart, and to know what is in your software before you are asked.
+boss:
+  questions:
+    - topic: malicious-packages
+      q: >-
+        On Monday, a harmful version of a package that you use is found. It was online for six hours on Saturday. How do you find out whether you are affected, and what do you do if you are?
+      rubric:
+        - Looks in lockfiles, build logs and lists of components for exactly this version, indirect use included
+        - Thinks of engineers' computers as well as build machines
+        - Where it ran, treats every credential on that machine as stolen and replaces it
+        - Rebuilds what was made in that time, and looks for traces of misuse
+        - Removing the package is not enough
+      followups:
+        - Your lockfile had an older version. Is that the end of it?
+        - What would have made the answer a matter of minutes?
+    - q: >-
+        One rule says "update as soon as possible" and another says "wait with new versions". Explain how a company can follow both.
+      rubric:
+        - Repairs for known flaws that can be reached are urgent, and a person checks and speeds them up
+        - All other new versions wait a few days, since harmful ones are often found in that time
+        - Small regular updates keep the distance short, so that an urgent one is easy
+        - Tests decide whether an update can go in quickly
+      followups:
+        - An urgent repair is itself harmful. How would you notice?

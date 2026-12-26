@@ -1,0 +1,27 @@
+title: Secure design
+level: advanced
+summary: >-
+  Some problems cannot be patched, because the plan itself was wrong. How to think through a feature before it is built, how people abuse
+  rules that work exactly as written, and how to choose defaults that keep the next developer out of trouble.
+boss:
+  questions:
+    - q: >-
+        A startup asks you to make its new product "secure from the beginning". There are four engineers and no processes. What do you give them that they will
+        really use?
+      rubric:
+        - A short talk about the product with a drawing, covering what could go wrong and what is worst
+        - A few strong defaults that need no thought, such as a framework with login, refused access without a rule, and no stored secrets
+        - One habit, such as asking what a hostile user would do for each new feature
+        - Leaves out heavy documents and says when to come back, for example before the first big customer
+      followups:
+        - Which decision would be the most expensive to change in two years?
+    - topic: business-logic-flaws
+      q: >-
+        Why do scanners not find flaws in business logic, and how would you look for them in a product that you see for the first time?
+      rubric:
+        - The software does what it was told, so nothing looks broken, and only the purpose shows that it is wrong
+        - Learns the rules of the business from the people who run it, along with what is worth cheating for
+        - Tries steps out of order, twice, at the same time, with negative or extreme values, and across accounts
+        - Writes the rules down as statements that must always hold, and tests those
+      followups:
+        - Who in the company knows the best tricks already?

@@ -1,0 +1,27 @@
+title: Scanning
+level: intermediate
+summary: >-
+  Tools can look at every change, every night, without getting bored. They also shout about things that do not matter and stay silent about
+  things that do. Learn what each kind of tool can see, how to check infrastructure before it exists, and how to keep people listening.
+boss:
+  questions:
+    - topic: triage-and-noise
+      q: >-
+        A new scanner reports 3,000 problems in your oldest product on its first run. The vendor suggests blocking all merges until it is clean. What do you do in the first month?
+      rubric:
+        - Does not block for old problems, but freezes the present state and only reports new ones
+        - Looks at a sample to learn which rules are useful here, and switches the others off
+        - Takes the few old ones that are serious and reachable, and repairs those
+        - Repairs whole classes of problems at one place, where possible
+        - Measures how many reports are right
+      followups:
+        - An auditor asks about the 3,000. What do you show them?
+    - q: >-
+        You may introduce exactly two automatic security checks for a team with a web application on AWS. Which two, where in the process, and why not the others yet?
+      rubric:
+        - Chooses by what goes wrong most often and does most harm there, with reasons
+        - Good choices are secrets before they are pushed, vulnerable packages, or infrastructure code
+        - Places each where the person who can repair it sees it quickly
+        - Says what remains uncovered, such as logic and permission mistakes, and how these are looked for
+      followups:
+        - After half a year, how do you decide whether to add a third?

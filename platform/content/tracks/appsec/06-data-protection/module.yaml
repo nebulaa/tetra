@@ -1,0 +1,28 @@
+title: Data protection
+level: intermediate
+summary: >-
+  Keeping data safe when something else has already gone wrong. When encryption helps and when it only looks good, how to keep
+  secrets out of code and what to do when one gets in, and how logs quietly become the largest leak of all.
+boss:
+  questions:
+    - q: >-
+        "All our data is encrypted at rest and in transit." A customer reads this on your website and asks what it protects them from. Give an
+        honest answer.
+      rubric:
+        - It protects against stolen disks and against listening on the network
+        - It does not protect against someone using the application, a stolen account or an administrator, because the system decrypts for them
+        - Says who holds the keys and who can use them
+        - Names what does protect in the other cases, such as access control, less data and records of access
+      followups:
+        - Which data would you encrypt inside the application as well, and what would that cost you?
+    - topic: sensitive-data-in-logs
+      q: >-
+        A person asks you to delete everything you hold about them. Where do you have to look, and what do you change so that the next request is
+        easier?
+      rubric:
+        - Beyond the main database, looks at logs, analytics, backups, search, support tickets, exports and outside services
+        - Explains what may or must be kept, and for how long, and that backups expire
+        - Collects less from the start and sets a deletion date for each kind of data
+        - Uses identifiers instead of names in copies, so that deleting one table makes the rest meaningless
+      followups:
+        - How do you prove that you have deleted something?

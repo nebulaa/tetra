@@ -1,0 +1,29 @@
+title: Attacks on models
+level: advanced
+summary: >-
+  Models can be attacked like any other part of a system. Inputs made to fool them, questions
+  that get the model or its training data out, and the pipeline in which they are trained.
+boss:
+  questions:
+    - q: >-
+        A payment provider uses a model to stop fraud. The people it stops can try as often as they like, and they
+        can see at once whether it worked. Describe how they will attack it, and how you would design the whole system.
+      rubric:
+        - Attackers change payments step by step until one passes, which is evasion by trial and error
+        - Limits attempts and reveals little, for example no score and no exact reason
+        - Combines the model with fixed rules, other signals and people for doubtful cases
+        - Watches for many similar attempts from related accounts, and for a changing pattern of what gets through
+        - Retrains with new cases, and guards that path against poisoning
+      followups:
+        - A customer who was wrongly stopped has a right to an explanation. How much do you say?
+    - q: >-
+        A hospital wants to offer a model for a rare disease to other hospitals, through an interface. It was
+        trained with 900 patients. What can get out, and under which conditions would you agree?
+      rubric:
+        - Somebody could find out whether a certain person was among the patients, which already reveals the disease
+        - With a small group and a model that has learned examples by heart, this is easier
+        - Reduces it with less detailed answers, known users, limits on questions, and training that hides single persons
+        - Tests the attack before release, and compares answers for patients and strangers
+        - Weighs whether a public interface is needed at all, and involves those responsible for privacy
+      followups:
+        - The model gets less accurate through this protection. Who decides whether it is worth it?

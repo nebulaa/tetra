@@ -1,0 +1,27 @@
+title: Poisoned pipelines
+level: advanced
+summary: >-
+  An attacker does not need to break into a pipeline if they can hand it something to run. That can be a pull request, the title of an issue, a popular action
+  or a file left on a machine. Learn how each of these works, and how to arrange things so that strangers' code never meets your keys.
+boss:
+  questions:
+    - q: >-
+        A public project wants each pull request to be tested automatically and to receive a comment with a preview link. The comment needs write access. How do you build this safely?
+      rubric:
+        - Tests and builds the stranger's code in a run without secrets and with a read-only token
+        - Hands over only simple data, such as the number of the pull request, to a second run that has the right to comment
+        - The second run never executes anything from the first and treats what it receives as untrusted
+        - The preview itself is served from a separate address without access to real users' sessions
+      followups:
+        - Somebody proposes one workflow with pull_request_target instead, as it is simpler. What do you say?
+        - What could a stranger write into the comment?
+    - topic: runner-isolation
+      q: >-
+        You learn that a pull request from outside ran on one of the company's own build machines last Tuesday. It looks harmless. What do you do with the machine, and what do you look for?
+      rubric:
+        - Takes the machine out of service and keeps a copy of its state, instead of just cleaning it
+        - Lists the jobs that ran there since then, and their credentials and products
+        - Replaces the credentials, and rebuilds what was produced there
+        - Looks at network records for unusual connections, and closes the way in
+      followups:
+        - The machine has been deleted automatically since. Is that good or bad?

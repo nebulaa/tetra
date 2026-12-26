@@ -1,0 +1,30 @@
+title: Architecture at scale
+level: architect
+summary: >-
+  Security decisions for a whole organization. How to lay out accounts, how to balance guardrails
+  that prevent against controls that detect, and how to reason about trade-offs when security,
+  cost and engineering speed pull in different directions.
+boss:
+  questions:
+    - q: >-
+        You are asked to design the AWS account structure for a company with five product teams, each
+        with production and non-production environments, plus shared networking and security needs.
+        Describe it and justify the main choices.
+      rubric:
+        - Separate accounts per team and environment, grouped into OUs by environment or sensitivity
+        - Dedicated security accounts for log archive and security tooling, and a management account with no workloads
+        - Shared services or network accounts for things like connectivity and CI, with controlled cross-account access
+        - Guardrails applied by OU, stricter for production, and accounts created through automation with a secure baseline
+      followups:
+        - A team asks for one account for everything to keep it simple. What do they lose?
+    - q: >-
+        The CTO gives you budget for one of two projects this year. A preventive guardrail programme
+        using SCPs and policy as code, or a detection and response capability with centralised logging
+        and on-call. Which do you choose and how do you decide?
+      rubric:
+        - Frames the decision by the organization's current risks and maturity instead of a fixed answer
+        - Explains that prevention reduces incident volume cheaply for known classes of mistake
+        - Explains that detection is needed because prevention is never complete, and that without logs an incident cannot be scoped
+        - Proposes a minimum of the other option, such as basic logging alongside guardrails, and states what evidence would change the choice
+      followups:
+        - What would you measure after a year to show the choice was right?

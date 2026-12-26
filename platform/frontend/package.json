@@ -1,0 +1,28 @@
+{
+  "name": "tetra-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "15.5.31",
+    "react": "19.2.9",
+    "react-dom": "19.2.9"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "autoprefixer": "^10",
+    "postcss": "^8.5.23",
+    "tailwindcss": "^3.4",
+    "typescript": "^5"
+  },
+  "overrides": {
+    "postcss": "$postcss"
+  }
+}

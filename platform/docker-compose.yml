@@ -1,0 +1,36 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    expose:
+      - "8000"
+    volumes:
+      - ./progress:/data
+      # Point BACKUP_HOST_DIR at a folder your sync client watches to get cloud backup.
+      - ${BACKUP_HOST_DIR:-./backups}:/backups
+    environment:
+      DATA_DIR: /data
+      BACKUP_DIR: /backups
+      BACKUP_HOST_DIR: "${BACKUP_HOST_DIR:-./backups}"
+      # Defaults for the AI model until one is saved on the Settings page.
+      AI_PROVIDER: "${AI_PROVIDER:-anthropic}"
+      AI_MODEL: "${AI_MODEL:-}"
+      AI_BASE_URL: "${AI_BASE_URL:-}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      # Local only. The app has no login and stores API keys, so it is not exposed to the network.
+      - "127.0.0.1:${PORT:-8080}:3000"
+    environment:
+      API_BASE_URL: "http://api:8000"
+      NODE_ENV: production
+    depends_on:
+      - api
+    restart: unless-stopped

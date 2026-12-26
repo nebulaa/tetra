@@ -1,0 +1,28 @@
+title: LLM app basics
+level: beginner
+summary: >-
+  What an LLM application is made of, why a model cannot tell instructions from data, where
+  the trust boundaries sit, and the map of risks in the OWASP Top 10 for LLM Applications.
+boss:
+  questions:
+    - q: >-
+        Draw me, in words, the data flow of a customer support chatbot that uses RAG over help articles
+        and can look up an order by number. Mark every place where untrusted content enters and every
+        place where the model's output is acted on.
+      rubric:
+        - Untrusted input enters through the user's message
+        - Untrusted or semi-trusted content enters through retrieved documents and through tool results such as order data
+        - The model's output is acted on when it is rendered to the user and when it becomes a tool call with arguments
+        - Recognises that the system prompt, user input and retrieved content all end up in one context the model cannot reliably separate
+      followups:
+        - Which of those entry points is the hardest for the developer to control?
+    - topic: owasp-llm-top-10
+      q: >-
+        Pick three entries from the OWASP Top 10 for LLM Applications and, for each, give a realistic
+        example in the support chatbot and the control you would start with.
+      rubric:
+        - Names three real entries, such as prompt injection, sensitive information disclosure, improper output handling, excessive agency or unbounded consumption
+        - Gives a plausible example of each in this application
+        - Gives a fitting first control for each, such as least-privilege tools, output encoding, access-controlled retrieval or rate limits
+      followups:
+        - Which of your three would cause the most damage here, and why?

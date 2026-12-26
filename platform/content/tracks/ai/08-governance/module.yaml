@@ -1,0 +1,27 @@
+title: Governance and architecture
+level: architect
+summary: >-
+  Running AI security for an organization. The frameworks that structure the work, how to design
+  a platform that makes safe AI use the default for many teams, and what real incidents teach.
+boss:
+  questions:
+    - q: >-
+        You join a company where a dozen teams are already building LLM features independently, each
+        with its own provider keys and prompts. Describe the programme you would set up in the first six months.
+      rubric:
+        - Starts with an inventory of AI use cases, data involved, providers and owners
+        - Classifies use cases by risk and focuses effort on those with sensitive data, external exposure or the ability to act
+        - Provides a paved road, such as a central gateway or platform with approved providers, logging, limits and guardrails built in
+        - Sets policy and a lightweight review for higher-risk cases, mapped to a framework such as the NIST AI RMF
+        - Plans for monitoring, incident response and education, and measures adoption
+      followups:
+        - Teams say the central platform slows them down. How do you keep them on it?
+    - q: >-
+        The board asks whether the company's use of AI is "safe". Structure your answer.
+      rubric:
+        - Reframes safety as managed risk, with a description of what is deployed and what it can affect
+        - Presents the main risks in business terms, such as data exposure, harmful actions, reliance on wrong output and dependency on vendors
+        - Describes the controls in place and the evidence they work, and the gaps
+        - States residual risk and what decisions or investment are being asked of the board
+      followups:
+        - A board member asks if you can guarantee the chatbot will never be manipulated. What do you say?

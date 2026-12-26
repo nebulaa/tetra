@@ -1,0 +1,33 @@
+# A quick check for each topic: question | right answer | wrong answer | wrong answer | reason
+## basics.linux-git-http
+A password was committed, then deleted in the next commit. What now? | Replace the password, since history still holds it | Nothing, the latest version is clean | Delete the file and push again | Git keeps every earlier commit, so anyone with the history can still read it.
+What does HTTP status 403 usually mean? | The caller is known but not allowed | The caller has not signed in | The page has moved | 401 means not signed in; 403 means signed in but not permitted.
+Why keep the Authorization header out of logs? | Whoever reads it can act as that user | It makes the log files too large | Servers reject requests that are logged | The header is a credential, and many people can read logs.
+## basics.threat-modeling
+What is a trust boundary? | A place where the level of trust changes | The firewall around a company | The limit on failed logins | Data crossing it comes from somewhere you control less, so it must be checked.
+Which is one of the STRIDE categories? | Tampering | Encryption | Patching | STRIDE covers spoofing, tampering, repudiation, disclosure, denial of service and privilege gain.
+A threat is found and nobody will fix it. What is acceptable? | Someone with authority knowingly accepts it | Leaving it off the list | Waiting until it is exploited | Accepting is a decision by someone accountable; silence is not one.
+## basics.shared-language
+An attacker silently changes a price in a database. What is broken? | Integrity | Confidentiality | Availability | Integrity means data is not wrongly changed.
+What does authorization decide? | Whether this caller may do this to this resource | Who the caller is | How the data is encrypted | Authentication says who you are; authorization says what you may do.
+What is risk? | How likely something is, weighed with how bad it would be | A weakness in a system | Somebody who wants to attack | Risk combines likelihood and impact; a weakness alone is a vulnerability.
+## systems.networking
+What does a port number identify? | A service on a machine | The machine itself | The user connecting | The address finds the machine; the port finds the service on it.
+What does a valid TLS certificate show? | The server holds the key for that name | The site is safe to use | The server has no vulnerabilities | It ties the connection to a name, not to good intentions.
+What is a sensible firewall default? | Refuse everything, then open what is needed | Allow everything, then block what looks bad | Allow anything from a known country | Anything you forget stays closed.
+## systems.cryptography
+What is Base64? | An encoding that anyone can reverse | Encryption with a fixed key | A one-way hash | It changes how bytes are written and needs no key to undo.
+How should passwords be stored? | With a slow salted hash made for passwords | Encrypted, so support can read them | With a fast hash such as SHA-256 | Slow salted hashing makes each guess expensive.
+Which key creates a digital signature? | The private key | The public key | A key shared with every reader | Only the holder can sign, and anyone with the public key can check.
+## systems.authentication
+Which pair uses two different factors? | A password and a security key | A password and a security question | Two passwords | A password is something you know and a key is something you have.
+A session cookie is stolen. What can the thief usually do? | Act as that user until it is revoked or expires | Nothing without the password | Only read the user's name | The cookie alone stands for the signed-in user.
+Where must permission checks happen? | On the server, for every request | In the page, by hiding buttons | Once, at sign-in | A caller can send any request without using your page.
+## practice.vulnerabilities-and-risk
+What is a CVE? | An identifier for a publicly known vulnerability | A score of how risky your system is | A tool that patches software | It gives one flaw one name; CVSS is the severity score.
+What should most raise a fix's priority? | It is exposed and being exploited | It was reported first | It has a long description | Reachability and real exploitation change how likely harm is.
+You find a flaw in another company's website. What next? | Report it through their disclosure process | Test how much data it reaches | Post it online at once | Going further without permission can be illegal and harm people.
+## practice.logging-and-response
+Which should not be written to a log? | The session token | The time of a failed sign-in | The source address | A token in a log can be replayed by anyone who reads it.
+A leaked access key is found. What comes first? | Revoke or rotate it | Delete the file that showed it | Write the incident report | Containment stops further use; deleting the file does not.
+Why send logs to a separate system? | An attacker on the server cannot easily erase them | It makes the application faster | It encrypts user passwords | The evidence survives the compromise of its source.

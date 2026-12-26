@@ -1,0 +1,29 @@
+title: Secure AI engineering
+level: advanced
+summary: >-
+  The practices that keep an LLM application safe in production. Handling model output as
+  untrusted, layering guardrails with evaluation and red teaming, and logging enough to detect
+  and investigate misuse.
+boss:
+  questions:
+    - q: >-
+        An application lets users ask questions in natural language, has the model write SQL, runs the
+        SQL against the production database, and renders the result as HTML. Identify the
+        vulnerabilities and redesign it.
+      rubric:
+        - Model-written SQL is untrusted and can be steered by injection into reading or modifying any data the database user can reach
+        - Rendering unencoded output enables cross-site scripting when results or model text contain markup
+        - Run queries with a read-only, least-privilege database user restricted to permitted tables or views, with row-level limits per user
+        - Validate or constrain queries, set timeouts and row limits, and encode all output before rendering
+      followups:
+        - Would a narrow set of predefined queries with parameters be better than free SQL here, and what do you lose?
+    - q: >-
+        You are asked to prove to an auditor that your LLM feature is "safe". What evidence would you
+        assemble, and what would you be careful not to claim?
+      rubric:
+        - Architecture controls, such as least-privilege tools and access-controlled retrieval, with tests showing they hold
+        - Evaluation results from a maintained suite, including adversarial cases, run on every change
+        - Red team findings and their remediation, plus monitoring and incident response for the feature
+        - Avoids claiming the model cannot be manipulated, and states residual risks explicitly
+      followups:
+        - Which piece of that evidence would you trust most, and why?

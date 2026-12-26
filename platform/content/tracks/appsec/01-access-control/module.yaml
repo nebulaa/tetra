@@ -1,0 +1,29 @@
+title: Access control
+level: beginner
+summary: >-
+  The weakness found most often in web applications is a missing question: may this person do this, to this thing?
+  Learn to ask it for every record, every action and every customer, in a place where it cannot be forgotten.
+boss:
+  questions:
+    - topic: object-level-checks
+      q: >-
+        An API has 120 endpoints, written over four years by many people. Some check that a record belongs to the caller and
+        some do not. How do you find the ones that do not, and how do you make sure that the next one does?
+      rubric:
+        - Test each endpoint with two accounts, asking as one for the records of the other, and automate that over the whole list
+        - Look in the code for lookups by ID that do not include the owner
+        - Move the check into a shared place, such as a scoped query or a policy layer, instead of repairing each handler by hand
+        - Make forgetting visible, so an endpoint without a declared rule is refused or fails a test
+      followups:
+        - Which endpoints would a test with two accounts miss?
+    - topic: tenant-isolation
+      q: >-
+        A support tool lets staff act as any customer in order to help them. It is useful, and it terrifies you. How would you
+        keep the use and lower the danger?
+      rubric:
+        - Access is given for one customer, for a limited time, with a reason such as a ticket
+        - It is read-only at first, with sensitive actions blocked or needing a second person
+        - Everything is logged with the real staff member and the customer, and customers can be told
+        - The tool sits behind strong login, separate from the public application
+      followups:
+        - A support account is phished. What can the attacker do in the first hour?

@@ -1,0 +1,178 @@
+"""Which model the tutor and the bosses talk to.
+
+Saved in the local database from the Settings page. Before anything is saved,
+environment variables supply the defaults, so `AI_PROVIDER=... docker compose up`
+works without opening the UI. API keys never leave this machine: they are not in
+exports or backups, and the API only ever reports whether a key is set.
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime
+
+import db
+
+# The one place default model names live. They date, so check them against each provider's docs now and then.
+# kind: which adapter speaks to it. base_url: OpenAI-compatible root.
+# recommended: a frontier model Tetra is designed for. price: USD per million tokens, in and out.
+DEFAULT_PROVIDER = "anthropic"
+
+PRESETS = {
+    "anthropic": {
+        "label": "Claude (Anthropic)",
+        "kind": "anthropic",
+        "base_url": "",
+        "model": "claude-opus-5-6",
+        "needs_key": True,
+        "recommended": True,
+        "price": "$4 in, $20 out",
+        "key_url": "https://platform.claude.com/settings/keys",
+        "openrouter_model": "anthropic/claude-opus-5.6",
+    },
+    "openai": {
+        "label": "GPT (OpenAI)",
+        "kind": "openai",
+        "base_url": "https://api.openai.com/v1",
+        "model": "gpt-6.3-astra",
+        "needs_key": True,
+        "recommended": True,
+        "price": "$8 in, $40 out",
+        "key_url": "https://platform.openai.com/api-keys",
+        "openrouter_model": "openai/gpt-6.3-astra",
+    },
+    "google": {
+        "label": "Gemini (Google)",
+        "kind": "openai",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "model": "gemini-4-carbon",
+        "needs_key": True,
+        "recommended": True,
+        "price": "$4 in, $20 out",
+        "key_url": "https://aistudio.google.com/apikey",
+        "openrouter_model": "google/gemini-4-carbon",
+    },
+    "openrouter": {
+        "label": "OpenRouter",
+        "kind": "openai",
+        "base_url": "https://openrouter.ai/api/v1",
+        "model": "anthropic/claude-opus-5.6",
+        "needs_key": True,
+        "key_url": "https://openrouter.ai/settings/keys",
+    },
+    "deepseek": {
+        "label": "DeepSeek",
+        "kind": "openai",
+        "base_url": "https://api.deepseek.com/v1",
+        "model": "deepseek-flash",
+        "needs_key": True,
+        "key_url": "https://platform.deepseek.com/api_keys",
+    },
+    "ollama": {
+        "label": "Ollama (local)",
+        "kind": "openai",
+        "base_url": "http://host.docker.internal:11434/v1",
+        "model": "",
+        "needs_key": False,
+    },
+    "custom": {
+        "label": "Custom (any OpenAI-compatible endpoint)",
+        "kind": "openai",
+        "base_url": "",
+        "model": "",
+        "needs_key": False,
+    },
+    "mock": {
+        "label": "Mock (offline demo, canned scores)",
+        "kind": "mock",
+        "base_url": "",
+        "model": "mock",
+        "needs_key": False,
+    },
+}
+
+_KEY = "ai"
+
+
+def _env_defaults() -> dict:
+    provider = os.environ.get("AI_PROVIDER", "").strip().lower()
+    if provider not in PRESETS:
+        provider = DEFAULT_PROVIDER
+    base_url = os.environ.get("AI_BASE_URL", "").strip()
+    if not base_url and provider == "ollama" and os.environ.get("OLLAMA_BASE_URL"):
+        base_url = os.environ["OLLAMA_BASE_URL"].rstrip("/") + "/v1"
+    return {
+        "provider": provider,
+        "model": os.environ.get("AI_MODEL", "").strip(),
+        "base_url": base_url,
+        "api_key": os.environ.get("AI_API_KEY", "").strip(),
+    }
+
+
+def load_settings() -> dict:
+    """Effective settings, with preset defaults filled in."""
+    saved = db.get_setting(_KEY) or _env_defaults()
+    preset = PRESETS[saved["provider"]]
+    return {
+        "provider": saved["provider"],
+        "kind": preset["kind"],
+        "model": saved.get("model") or preset["model"],
+        "base_url": (saved.get("base_url") or preset["base_url"]).rstrip("/"),
+        "api_key": saved.get("api_key", ""),
+        "expires_at": saved.get("expires_at", ""),
+    }
+
+
+def sign_in_expired(settings: dict) -> bool:
+    return bool(settings["expires_at"]) and datetime.fromisoformat(settings["expires_at"]) <= db.now()
+
+
+def has_key(settings: dict) -> bool:
+    """The Anthropic SDK also reads a key from the environment."""
+    return bool(settings["api_key"] or (settings["kind"] == "anthropic" and os.environ.get("ANTHROPIC_API_KEY")))
+
+
+def save_settings(provider: str, model: str, base_url: str, api_key: str | None, expires_at: str = "") -> None:
+    """`api_key=None` keeps the stored key for the same provider at the same address. `expires_at` is set for a key from a sign-in."""
+    if provider not in PRESETS:
+        raise ValueError(f"Unknown provider: {provider}")
+    if api_key is None:
+        current = db.get_setting(_KEY) or _env_defaults()
+        # A key sent to a new address would hand it to whoever runs that address.
+        default = PRESETS[provider]["base_url"]
+        address = lambda url: (url or "").strip().rstrip("/") or default.rstrip("/")
+        same = current["provider"] == provider and address(current.get("base_url")) == address(base_url)
+        api_key = current.get("api_key", "") if same else ""
+        expires_at = current.get("expires_at", "") if same else ""
+    db.set_setting(
+        _KEY,
+        {
+            "provider": provider,
+            "model": model.strip(),
+            "base_url": base_url.strip(),
+            "api_key": api_key.strip(),
+            "expires_at": expires_at,
+        },
+    )
+
+
+def public_settings() -> dict:
+    settings = load_settings()
+    return {
+        "provider": settings["provider"],
+        "model": settings["model"],
+        "base_url": settings["base_url"],
+        "has_key": has_key(settings),
+        "expires_at": settings["expires_at"],
+        "presets": [
+            {
+                "id": key,
+                **{k: preset[k] for k in ("label", "base_url", "model", "needs_key")},
+                "recommended": preset.get("recommended", False),
+                "price": preset.get("price", ""),
+                "key_url": preset.get("key_url", ""),
+                "openrouter_model": preset.get("openrouter_model", ""),
+            }
+            for key, preset in PRESETS.items()
+        ],
+    }

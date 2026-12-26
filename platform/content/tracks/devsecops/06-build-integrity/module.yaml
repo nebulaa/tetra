@@ -1,0 +1,26 @@
+title: Build integrity
+level: advanced
+summary: >-
+  Between the reviewed source and the running program lies a build, a registry and a deployment. At each point, something else could be put in. Learn what a signature
+  really says, how a build can prove where a product comes from, and how to make the last step check it.
+boss:
+  questions:
+    - topic: provenance-and-slsa
+      q: >-
+        Two images have the same name and version. One was built by your pipeline, the other by an attacker who had the password to the registry. How does your deployment tell them apart, step by step?
+      rubric:
+        - Looks at the digest, not at the name
+        - Demands a signed statement about the build that belongs to exactly this digest
+        - Checks who signed it, and that repository, branch and workflow are the expected ones
+        - Refuses the start if anything is missing, and tells somebody
+      followups:
+        - The attacker had control of the pipeline and not only of the registry. What now?
+    - q: >-
+        A colleague says "We sign everything, we have component lists, and we are at SLSA level 3. We are done." What do you agree with, and which questions do you still ask?
+      rubric:
+        - Agrees that changes between build and deployment are now hard to make unnoticed
+        - Asks whether the deployment really checks and refuses
+        - Asks about the source, since a harmful change that was merged gets a perfect signature
+        - Asks about packages, which come in from outside and are signed along with the rest
+      followups:
+        - Which of these questions is most often answered badly?

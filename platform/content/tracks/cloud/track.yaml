@@ -1,0 +1,52 @@
+title: Cloud Security
+tagline: AWS first. Identity, network, data, detection, and architecture at scale
+description: >-
+  How to secure workloads in AWS, from the shared responsibility model and IAM through network
+  design, data protection, compute hardening and detection, up to multi-account architecture and
+  the trade-offs a security lead has to make. The ideas carry to GCP and Azure; the examples are AWS.
+order: 2
+boss:
+  scenarios:
+    - q: >-
+        A fast-growing company runs everything in one AWS account. Engineers have IAM users with
+        administrator access and long-lived access keys, production and development share a VPC, and
+        CloudTrail is on with default settings. You are the first security hire. What do you do in your
+        first ninety days, in what order, and why that order?
+      rubric:
+        - Prioritises identity first, removing long-lived admin keys and moving people to federated SSO with MFA and roles
+        - Secures the root user and establishes centralized, tamper-resistant logging (organization trail to a separate log archive account)
+        - Plans the move to multiple accounts under AWS Organizations to separate production from development and limit blast radius
+        - Introduces guardrails such as SCPs and detective services (GuardDuty, Config, Security Hub) and explains preventive versus detective
+        - Explains the ordering by risk reduction per unit of effort and by not breaking engineering, including a migration path instead of a big bang
+      followups:
+        - Engineering leadership says moving to multiple accounts will slow them down for a quarter. How do you respond?
+        - Which single change would you make on day one if you could make only one?
+        - How would you know in ninety days whether you had actually reduced risk?
+    - q: >-
+        GuardDuty raises a finding that credentials belonging to an EC2 instance role are being used from
+        an IP address outside AWS. Walk me through your response from the first minute to the
+        post-incident review.
+      rubric:
+        - Confirms scope using CloudTrail, identifying which role, what API calls were made, from where, and since when
+        - Contains by invalidating the stolen session credentials (deny policy on sessions issued before a time, or revoke sessions) and isolating the instance without destroying evidence
+        - Preserves evidence such as a snapshot of the volume and the relevant logs before remediation
+        - Identifies the likely root cause, such as SSRF against the metadata service with IMDSv1, and fixes it (enforce IMDSv2, patch the application)
+        - Reviews what the role could reach, checks for persistence such as new users, keys or roles, and feeds lessons back into least privilege and detection
+      followups:
+        - Why is terminating the instance immediately a poor first move?
+        - The role had s3 star on star. What does that change about your response?
+        - How would you have prevented the credentials from being usable outside your network at all?
+    - q: >-
+        A product team wants to store customer documents in S3 and share individual files with customers
+        through a web application. Regulators require that the data is encrypted and that access is
+        auditable. Design the storage and access path and defend your choices.
+      rubric:
+        - Keeps the bucket private with Block Public Access on and serves files through short-lived pre-signed URLs or CloudFront with origin access control
+        - Chooses an encryption approach and explains it, such as SSE-KMS with a customer managed key, and what the key policy adds as a second authorization layer
+        - Enforces TLS and restricts access with a bucket policy, and scopes the application role to the specific bucket and prefix
+        - Makes access auditable with CloudTrail data events or S3 server access logs, stored where the application cannot alter them
+        - Addresses authorization in the application, so a customer can only obtain URLs for their own documents
+      followups:
+        - What are the costs and operational trade-offs of SSE-KMS compared with SSE-S3 here?
+        - A pre-signed URL leaks in a support ticket. What limits the damage?
+        - How do you stop the bucket being made public by a well-meaning engineer next year?

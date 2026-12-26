@@ -1,0 +1,27 @@
+title: Code review
+level: advanced
+summary: >-
+  Bringing it all together in front of real code. How to read a change for risk without reading every line, how to judge what a scanner reports, and how to
+  fix a problem so that it does not come back under another name.
+boss:
+  questions:
+    - topic: reading-code-for-risk
+      q: >-
+        You have forty minutes for a pull request with 1,800 changed lines in 60 files. How do you spend them, and what do you say at the end?
+      rubric:
+        - Reads the description first, to learn what changes for whom, and asks for a split if that is reasonable
+        - Goes to the risky places first, such as new entry points, access checks, queries, files, secrets and changed settings
+        - Looks for what is missing as well as for what is there, tests for refusals included
+        - Says openly what was looked at and what was not
+      followups:
+        - The author says it is urgent and only needs a quick approval. What do you do?
+    - topic: a-fix-that-lasts
+      q: >-
+        The same kind of mistake has been fixed eleven times in two years, by eleven people. What do you do about the twelfth?
+      rubric:
+        - Looks for the common cause, such as a helper, a pattern people copy or a missing safe way
+        - Changes that cause so that the mistake becomes hard or impossible
+        - Finds the remaining places at once, with a search or a rule
+        - Adds an automatic check, and tells people what to use instead
+      followups:
+        - How do you convince a manager to spend two weeks on this when each fix takes an hour?

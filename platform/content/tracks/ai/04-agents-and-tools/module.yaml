@@ -1,0 +1,28 @@
+title: Agents and tools
+level: advanced
+summary: >-
+  What changes when a model can act. Excessive agency, the security of tool and MCP integrations,
+  and the containment that makes it reasonable to let an agent run.
+boss:
+  questions:
+    - q: >-
+        A coding agent is asked to fix a failing test. It has shell access in the developer's own
+        environment, with their cloud credentials and SSH keys present. Describe the risks and the
+        setup you would recommend.
+      rubric:
+        - The agent can read and use any credential in the environment, far beyond what the task needs
+        - Repository content, dependency documentation or web pages it reads may contain injected instructions
+        - It can take destructive or irreversible actions by mistake, such as deleting data or force pushing
+        - Recommends a sandbox without real credentials, restricted network access, scoped short-lived tokens, and approval for risky commands
+      followups:
+        - Which is the bigger risk in practice, a malicious injection or an honest mistake by the agent, and does the answer change your controls?
+    - q: >-
+        Your company wants to let employees install third-party MCP servers into their AI assistants.
+        What is your policy and why?
+      rubric:
+        - An MCP server is third-party code and content with access to the assistant's context and whatever credentials it is given
+        - Tool descriptions and results from a server are untrusted input that can carry instructions
+        - Combining servers lets one server's content drive another server's tools
+        - Policy includes an approved list, review of permissions and scopes, pinning versions, least-privilege tokens and logging
+      followups:
+        - A server's tool description changes after it was approved. Why does that matter?

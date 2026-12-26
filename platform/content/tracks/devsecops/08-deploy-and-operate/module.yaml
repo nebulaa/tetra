@@ -1,0 +1,27 @@
+title: Deploy and operate
+level: advanced
+summary: >-
+  Everything so far was about what goes in. Now it runs. Learn to bring changes out in small steps that can be taken back, to notice when a
+  running program does something it never did before, and to keep software safe that nobody has touched for a year.
+boss:
+  questions:
+    - topic: runtime-detection
+      q: >-
+        An alarm says that a program was started in a running container which is not part of the image. Lead the first thirty minutes.
+      rubric:
+        - Finds out which service and which image it is, and whether a colleague is working there
+        - Preserves traces before anything is restarted, and cuts the container off from the network
+        - Limits the credentials the container had and checks how they were used
+        - Looks at whether other copies show the same, and how it got in
+      followups:
+        - A restart would make the alarm go away. Why do you wait?
+        - It was a colleague looking for a fault. What do you change?
+    - q: >-
+        A change with a security repair has to go out quickly, and the same change breaks something for some customers. Do you roll it back? Explain how you decide.
+      rubric:
+        - Rolling back reopens the hole, so compares both damages
+        - Asks whether the hole is used in attacks and can be closed in another way for the time being
+        - Prefers a small repair forward, or switching off only the affected function
+        - Prepares for this by keeping security repairs separate from other changes
+      followups:
+        - Attackers can see what your repair changed. Does that affect your decision?

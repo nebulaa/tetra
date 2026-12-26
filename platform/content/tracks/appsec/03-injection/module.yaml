@@ -1,0 +1,28 @@
+title: Injection
+level: intermediate
+summary: >-
+  When text from a stranger is mixed into something a machine will execute, the stranger gets to write part of it. The same
+  mistake appears in database queries, shell commands, templates, web requests and file formats, and the same idea fixes it.
+boss:
+  questions:
+    - q: >-
+        SQL injection, command injection and template injection look like three separate problems. Explain what they have in common, and
+        give one rule that prevents all three.
+      rubric:
+        - In each, data from outside is joined with code in one string, and an interpreter cannot tell which part is which
+        - The rule is to keep code fixed and hand data over separately
+        - Names the form it takes in each case, such as query parameters, argument lists without a shell, and values passed to a fixed template
+        - Checking input helps as an extra, and is not the main defence
+      followups:
+        - Where do you see the same pattern in applications built on language models, and why is it harder there?
+    - topic: ssrf-and-unsafe-parsing
+      q: >-
+        Your application turns web pages into PDF files. Customers give an address, and a browser on your server loads it. What could a
+        hostile customer do, and how would you build this so you can sleep?
+      rubric:
+        - The browser can reach whatever the server can, such as internal services, the cloud metadata address and local files
+        - Run it in its own network without a route inside, with no credentials worth stealing
+        - Check the address after resolving it, again for redirects, and for everything the page loads
+        - Limit time, memory and size, and start each job in a fresh throwaway environment
+      followups:
+        - Which of these controls still helps if the browser itself has a flaw?

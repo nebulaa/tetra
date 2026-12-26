@@ -1,0 +1,29 @@
+title: Data protection
+level: intermediate
+summary: >-
+  Keeping data private and intact. S3 access control and public exposure, encryption with KMS and
+  what key policies add, and how applications should get their secrets.
+boss:
+  questions:
+    - q: >-
+        An S3 bucket holds customer exports encrypted with a customer managed KMS key. List every
+        independent control that has to allow a request before a role can read an object, and say why
+        having several is useful.
+      rubric:
+        - The role's identity policy must allow s3 GetObject on the object
+        - The bucket policy and Block Public Access settings must not deny it
+        - The KMS key policy and the role's permissions must allow kms Decrypt on the key
+        - Organization policies and any endpoint policy must also allow it
+        - Layering means a single mistake, such as a loosened bucket policy, does not expose the data on its own
+      followups:
+        - Which of those layers would still protect the data if the bucket were made public by mistake?
+    - q: >-
+        An application reads its database password from an environment variable set in the task
+        definition. What are the problems and what would you change?
+      rubric:
+        - The value is visible to anyone who can read the task definition or the deployment configuration and may be logged
+        - It is long-lived and rotation needs a redeploy
+        - Store it in Secrets Manager or Parameter Store and grant the task role access to that one secret
+        - Rotate automatically, or remove the password by using IAM database authentication
+      followups:
+        - How does the application pick up a rotated secret without downtime?

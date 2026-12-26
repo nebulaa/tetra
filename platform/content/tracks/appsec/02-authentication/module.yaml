@@ -1,0 +1,30 @@
+title: Authentication
+level: beginner
+summary: >-
+  How an application decides who you are, and how it remembers. Storing passwords so that a stolen database is not the
+  end, second factors that survive a fake login page, sessions that end when they should, and the recovery path that
+  attackers try first.
+boss:
+  questions:
+    - topic: passwords-and-mfa
+      q: >-
+        Someone is testing millions of leaked email and password pairs against your login page, from thousands of addresses.
+        What do you do today, and what do you change this quarter?
+      rubric:
+        - Today, slow down attempts by account and by pattern as well as by address, and block passwords known to be leaked
+        - Find accounts that were entered, end their sessions, and make their owners set a new password
+        - This quarter, move people to factors that a leaked password cannot open, with passkeys first
+        - Avoid simply locking accounts after a few failures, since attackers can use that to lock everyone out
+      followups:
+        - How can you tell a stolen password that worked from the real owner signing in?
+    - topic: account-recovery
+      q: >-
+        A company requires a hardware key for every login, and one phone call to the help desk gets you a new one. Judge the
+        security of this and improve it.
+      rubric:
+        - The account is as strong as its weakest way in, which here is a conversation
+        - The help desk needs a way to check people that an outsider cannot prepare for, such as a manager confirming or a known device
+        - Every reset is announced on all known channels, with a delay for the most powerful accounts
+        - A second key registered beforehand makes most of these calls unnecessary
+      followups:
+        - The caller is the chief executive, angry, at an airport. What does the process say?

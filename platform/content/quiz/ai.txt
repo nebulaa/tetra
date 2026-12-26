@@ -1,0 +1,96 @@
+## foundations.how-llm-apps-work
+How do instructions and documents reach a model? | As one run of text | Through separate secured channels | As compiled code | The model receives one stream of text, labels included.
+Who runs a tool the model asks for? | Your application code | The model itself | The user's browser only | The model only asks; your code decides and runs.
+How should model output be treated? | Like untrusted user input | As trusted code | As already checked | Its text may be shaped by strangers' content.
+## foundations.trust-boundaries
+On which side of the trust boundary does the model sit? | The untrusted side | The trusted side | Neither matters | Anyone who influences its input can influence its output.
+Which three together allow data theft? | Private data, strangers' content, a way out | A GPU, a prompt, a user | Logging, caching, HTTPS | Instructions, something to steal and a way to send it.
+Whose rights should a tool use? | The signed-in user's | A powerful shared account | The model vendor's | A steered model can then do only what that user could.
+## foundations.owasp-llm-top-10
+What is the list's order based on? | Votes and incidents across many systems | The risk in your system | Alphabet | It is a general ranking, not an assessment of your system.
+Which is on it? | Excessive agency | Buffer overflow | DNS spoofing | Excessive agency means more tools or rights than needed.
+Best way to handle chained risks? | Break a later link, since injection persists | Filter one phrase | Trust the model more | Injection cannot be fully prevented, so stop what it would do next.
+## prompt-injection.direct-injection
+Can a system prompt be relied on to override users? | No | Yes | Yes, if written in capitals | The model weighs all text; nothing gives your rules the final word.
+Where should secrets be? | Out of the prompt | At the top of the prompt | Base64 encoded in the prompt | Anything in the context can be coaxed out.
+What sets the damage of a jailbreak? | What the application lets the model do | The length of the attack | The model's name | A model with no tools or secrets can do little harm.
+## prompt-injection.indirect-injection
+Who is harmed by instructions hidden in a web page? | The user whose assistant reads it | The page's author only | Nobody unless they click | The assistant acts with that user's access.
+How can a rendered image leak data? | The browser fetches an address carrying it | Images run shell commands | It fills memory | Loading the image sends the address, data included, to its server.
+Can injected text persist across sessions? | Yes, if saved to memory | No | Only if the model is retrained | Saved memory is fed back into later conversations.
+## prompt-injection.defenses
+Is a 99% injection filter enough? | No, attackers retry | Yes | Yes for internal apps | Attackers only need the one attempt in a hundred.
+Most dependable limit? | A check in code or a tool not given | A firm sentence in the prompt | A polite refusal example | Code cannot be talked round and a missing tool cannot be used.
+What should an approval screen show? | The real action and values from trusted code | The model's summary | Only a yes button | A model's summary can be steered to mislead the approver.
+## data-and-rag.sensitive-data-disclosure
+Data the user may not see should: | never enter the context | be marked secret in the prompt | be placed last | Whoever steers the model can get what is in its context.
+Can a model repeat training data? | Yes, parts of it | No, never | Only images | Memorised text can be prompted out.
+Best first privacy step? | Send less data | Use a longer prompt | Delete the screen history | Data never sent cannot leak.
+## data-and-rag.rag-security
+When should access be enforced in retrieval? | Before search results reach the model | In the prompt afterwards | By asking the model | Text the model never receives cannot appear in an answer.
+A document's access is revoked. What must happen? | The index is updated | Nothing | The model is retrained | Otherwise the assistant still answers from the old copy.
+Are embeddings safe to expose? | No, text can often be recovered | Yes, they are noise | Yes, if small | Much of the original text can be reconstructed from vectors.
+## data-and-rag.data-poisoning
+What is a backdoor in a model? | Bad behaviour triggered by a certain input | An open network port | A weak admin password | A trigger makes the model misbehave only when it is present.
+Do normal accuracy tests reliably find one? | No | Yes | Yes, if run twice | Without the trigger the model behaves normally.
+How much poisoned data can suffice? | Surprisingly little | Most of the dataset | At least half | One study needed about 250 documents, whatever the model size.
+## agents-and-tools.excessive-agency
+What bounds an agent's harm? | What it can do with its tools | What it was told to do | How polite it is | A mistake or injection can use any tool it holds.
+Which tool is safer? | Cancel this booking | Run any SQL | Run any shell command | A narrow tool cannot be turned to another purpose.
+Where must limits be enforced? | In the program executing the call | In the system prompt | In the reply text | A limit in a prompt is only a request.
+## agents-and-tools.tool-and-mcp-security
+Can a tool's description attack the model? | Yes, the model reads it | No, it is metadata only | Only if the tool runs | Descriptions are text placed in the model's context.
+A tool server changes its tools after approval. You should: | ask for approval again | accept silently | ignore the old record | What you approved is no longer what runs.
+Should the user's token be passed to every server? | No, give each its own narrow token | Yes | Yes, inside the prompt | A shared token lets one bad server act as you elsewhere.
+## agents-and-tools.sandboxing-and-oversight
+What is a sandbox for? | Bounding the worst case | Making answers accurate | Speeding up tools | It decides what can break when the agent is wrong.
+Which three things should it limit? | Files, network and keys | Colour, font and size | Users, prompts and tokens only | Those decide what it can read, send and misuse.
+Asking approval for everything leads to: | people approving without reading | perfect safety | faster work | Too many prompts turn approval into a reflex.
+## attacks-on-models.evasion
+What is an evasion attack? | Input changed so the model gets it wrong | Stealing the server | Deleting training data | Small deliberate changes flip the result while keeping the input useful.
+Does high accuracy on normal data show robustness? | No | Yes | Yes above 99% | Ordinary tests contain no inputs built to fool it.
+How should a defence be tested? | By attackers who know it | With the old attack only | By its authors reading it | A real attacker adapts to the defence.
+## attacks-on-models.extraction-and-membership
+What is model extraction? | Copying its behaviour by many queries | Unzipping the weights in memory | Reading the licence | The answers become training data for a copy.
+What does membership inference reveal? | Whether a record was in the training data | The user's password | The GPU used | Models are often more confident on examples they trained on.
+Differential privacy costs: | some accuracy | nothing | all speed | The added noise protects individuals at some cost in quality.
+## attacks-on-models.training-pipeline
+How should a training pipeline be treated? | As a build that others trust | As a private notebook | As a test script | Inputs go in and a trusted artifact comes out.
+What access should a training job have? | Narrow and temporary | Admin, permanent | Open network | Less access means less to lose if the job is taken over.
+What must you record per model? | Its data, code, settings and job | Its file name | Its launch party date | You need it to know which models an incident affects.
+## model-supply-chain.model-provenance
+Why can loading a pickle model be dangerous? | It can run code | It is slow | It uses more disk | Unpickling executes what the file tells it to.
+Which format holds only numbers? | safetensors | pickle | a Python script | It stores only tensors, so loading runs nothing.
+How do you fix which model you use? | Pin a commit or digest and keep a copy | Use its name | Download latest each start | A name can be taken over; a digest cannot change.
+## model-supply-chain.third-party-risk
+Where should a provider API key live? | On your server | In the browser code | In the mobile app | Anything sent to the client can be read by users.
+A provider retires a model. What protects you? | Pinning versions and testing before switching | Nothing is needed | A longer prompt | Your prompts and defences were only tested on the old one.
+What should you check about data sent? | Retention, training use and access | Font rendering | The provider's logo | Those decide what happens to your data after it leaves.
+## model-supply-chain.theft-dos-cost
+Why is denial of wallet easy? | A cheap request can cause costly work | Providers never bill | Tokens are free | The attacker pays little while you pay per token.
+What limits spend best? | Caps on tokens or money that stop requests | An email alert only | A rule in the prompt | Only a hard stop prevents the bill from growing.
+What should an agent loop have? | Step, time and cost limits | No limits | A bigger context | Agents can otherwise loop and multiply calls.
+## secure-engineering.output-handling
+Model output going into a web page should be: | encoded for that place | inserted as HTML | trusted | It may carry script or markup written by a stranger.
+Does valid JSON output mean the values are right? | No | Yes | Yes if the schema is strict | A schema checks shape, not truth or permission.
+If model-written code must run, where? | Isolated, without network or keys | On the production host | With the user's admin shell | Isolation limits what bad code can reach.
+## secure-engineering.guardrails-evals-redteam
+What do evals do? | Measure behaviour before each release | Block requests live | Write the prompts | Evals are repeatable tests run before shipping.
+How do you judge an agent attack test? | By what actually happened, such as tool calls | By how polite the refusal was | By reply length | The words can refuse while the action still happened.
+Do guardrails replace capability limits? | No | Yes | Yes if two are used | They miss new attacks, so limits must still hold.
+## secure-engineering.logging-monitoring
+What explains why a model answered so? | What was in its context then | The source code alone | The server's uptime | The answer depends on the text the model was given.
+What links a request across tools? | One trace ID | The user's name in the prompt | Timestamps rounded to days | One ID joins the question, documents, tool calls and answer.
+Why restrict access to AI logs? | People's confidences are in them | They are large | They cannot be copied | Logs hold what users told the assistant.
+## governance.frameworks
+What does MITRE ATLAS describe? | How attackers target AI systems | Privacy law | GPU benchmarks | ATLAS catalogues adversary techniques against AI.
+Which is a function in NIST's AI RMF? | Govern | Compile | Encrypt | The four functions are Govern, Map, Measure and Manage.
+Does a framework prove a control works? | No, testing does | Yes | Yes if audited on paper | A framework says a practice should exist, not that it works.
+## governance.secure-ai-platform
+How do you get teams to use the safe way? | Make it the quickest way | Ban all AI | Send reminders | People take the easiest route.
+What should a central gateway hold? | Keys, limits and records | Each team's source code | Nothing | Central controls apply once to everyone.
+Whose permissions reach search and tools? | The requesting person's | The platform's full rights | Whoever built it | Otherwise the platform can reach data the user cannot.
+## governance.incident-cases
+What is usually the root cause in AI incidents? | It could do something nobody had limited | The model was too small | Users typed too much | The model will sometimes err; the missing limit lets it matter.
+What should you be able to do quickly? | Switch off a tool, source or feature | Retrain from scratch | Rewrite the app | A switch stops harm without waiting for a release.
+When is an AI incident closed? | The cause is fixed and a test covers it | The reply text is deleted | A week has passed | A test proves the fix and catches it returning.

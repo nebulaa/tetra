@@ -1,0 +1,28 @@
+title: APIs, OAuth and tokens
+level: intermediate
+summary: >-
+  Applications talk to each other more than people talk to them. How one application gets limited access to another without a password,
+  what a signed token proves and what it does not, and how to stay standing when somebody calls you a million times.
+boss:
+  questions:
+    - q: >-
+        A mobile app, a web app and three partners all use the same API. How does the API know who is calling, for whom, and what they may do?
+        Describe it without naming a product.
+      rubric:
+        - Separates the application calling from the person it acts for
+        - Uses short-lived access tokens from one trusted issuer, meant for this API
+        - The API checks signature, issuer, audience and expiry, and then still checks the record and the action itself
+        - Partners get their own identity with narrow rights that can be switched off separately
+      followups:
+        - One partner is broken into. What do you switch off, and what keeps working?
+    - topic: rate-limits-and-abuse
+      q: >-
+        Your public API is suddenly ten times busier, and your bill rises with it. How do you find out whether this is an attack, a bug in a
+        customer's software or success, and what do you do in each case?
+      rubric:
+        - Looks at who calls, which endpoints, with which results and at what rhythm
+        - A single customer in a loop gets a limit and a friendly message
+        - An attack spread over many addresses is limited by behaviour and by the costly action, and not by address alone
+        - Quotas and alerts on cost exist beforehand, so that none of this is first noticed on the bill
+      followups:
+        - Which limit could you switch on right now without hurting honest customers?

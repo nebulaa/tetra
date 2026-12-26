@@ -1,0 +1,26 @@
+title: Secrets and identity
+level: intermediate
+summary: >-
+  A pipeline has to prove who it is to everything it touches. The old way is a drawer full of keys. The better way is a short-lived pass for each job.
+  Learn how secrets leak from pipelines, how a pipeline can work without stored keys, and how little each job really needs.
+boss:
+  questions:
+    - topic: oidc-credentials
+      q: >-
+        A company wants to get rid of every stored cloud key in its pipelines. Describe the plan, and name the mistake that would make the new way as dangerous as the old one.
+      rubric:
+        - Lists the keys, who uses them and what they may do, and starts with the strongest
+        - Sets up trust between the build platform and the cloud, with a separate role for each repository and environment
+        - Moves one pipeline at a time, and deletes the old key only after its last use has been checked
+        - The mistake is a trust rule so wide that any repository, branch or job can take the role
+      followups:
+        - A partner's system cannot do this. What do you do with that key?
+    - q: >-
+        A job was compromised for ten minutes. It had a stored key for the registry, a cloud role for fifteen minutes, and a repository token. What do you do about each, and in which order?
+      rubric:
+        - The stored key is replaced first, since it works until somebody ends it
+        - The cloud session still works until it runs out, so it is cut off, and its actions are read in the logs
+        - The repository token has ended with the job, but what was done with it remains, so commits, releases and settings are checked
+        - Looks for anything the attacker created in order to come back
+      followups:
+        - What would you change so that the next ten minutes are worth less?

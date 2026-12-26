@@ -1,0 +1,27 @@
+title: Systems and identity
+level: beginner
+summary: >-
+  How machines find and talk to each other, what hashing, encryption and signatures each protect,
+  and how a system decides who is calling.
+boss:
+  questions:
+    - q: >-
+        A user types your site's address on public Wi-Fi and signs in. Walk through what happens from the name to
+        the signed-in session, and say what protects each step.
+      rubric:
+        - DNS turns the name into an address, and the browser connects to that address on a port, usually 443
+        - TLS checks the server's certificate and encrypts the traffic, so others on the network cannot read or change it
+        - The server verifies the password against a stored slow hash, ideally with a second factor
+        - A session cookie or token then stands for the user, and must be kept secret and expire
+      followups:
+        - What can someone on the same Wi-Fi still learn?
+    - topic: authentication
+      q: >-
+        A service signs users in correctly, yet one user can open another's invoice by changing a number in the
+        address. What is missing, and where does the fix go?
+      rubric:
+        - Authentication works but authorization is missing
+        - The server must check on every request that this caller may access this invoice
+        - Hiding or randomising the number is not the control
+      followups:
+        - How would you test that the fix covers every endpoint?

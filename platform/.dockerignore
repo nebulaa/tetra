@@ -1,0 +1,8 @@
+frontend/
+progress/
+backups/
+**/__pycache__/
+**/.pytest_cache/
+app/tests/
+**/.venv/
+**/.env

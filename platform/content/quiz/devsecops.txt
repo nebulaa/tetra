@@ -1,0 +1,96 @@
+## pipeline-as-target.how-ci-cd-works
+Who can control what a pipeline runs? | Anyone who can change the workflow or its scripts | Only administrators | Only the runner's owner | The pipeline runs whatever those files say.
+Is installing a package in CI running someone's code? | Yes, with the job's rights | No, it only copies files | Only in production | Install scripts run code with the job's access.
+Why is a fresh runner per job safer? | Nothing is left for the next job | It is cheaper | It skips tests | A new machine carries nothing over from earlier jobs.
+## pipeline-as-target.threat-modeling-ci-cd
+Where should you look hardest? | Where untrusted input flows into high rights | Where builds are slowest | Where code has comments | That crossing lets an outsider reach powerful rights.
+What should a job running untrusted code receive? | No secrets or write rights | The deploy key | Admin access for debugging | Code you do not trust should have nothing worth stealing.
+A test job writes a cache the release job reads. Risk? | Tests can poison the release | The cache fills up | None | The release would use files the less trusted job could change.
+## pipeline-as-target.source-control
+What actually enforces review? | A branch rule on the platform | A team habit | A README note | Only an enforced rule stops someone who wants to skip review.
+Does a commit's author name prove who wrote it? | No, anyone can type any name | Yes | Only on the main branch | Git accepts any author text; signatures are what tie it to a key.
+Why guard workflow files specially? | They control what the pipeline does | They are large | They cannot be reviewed | Changing them changes what runs with the pipeline's rights.
+## secrets-and-identity.secrets-in-pipelines
+Does log masking keep a secret from a harmful job? | No, it can be transformed and leaked | Yes | Yes, on private repositories | Masking hides only the exact value.
+Where should a secret be given to a job? | Only to the step that needs it | To the whole workflow | In the repository file | Fewer steps see it, so fewer programs can steal it.
+A secret appeared in a build log. First step? | Replace it | Delete the log and move on | Make the log shorter | Someone may already have a copy of the log.
+## secrets-and-identity.oidc-credentials
+What replaces the stored cloud key with OIDC? | A signed job token swapped for short-lived access | A longer password | A key in an encrypted file | The cloud verifies the token and returns a credential that expires.
+Which claim says which repository and branch is asking? | The subject | The audience | The expiry | The subject identifies the job; the audience says who the token is for.
+Is a strict trust rule enough with an admin role? | No, limit the role too | Yes | Yes, if tokens are short | An accepted job that turns harmful gets everything the role allows.
+## secrets-and-identity.runner-permissions
+Best starting permissions for a workflow? | None, then add per job | Write everything | Read and write contents | A job then has only what someone chose to give it.
+What can write access to contents do? | Change code and releases | Only read files | Only comment | It can push code and alter releases.
+Do workflow permissions limit a self-hosted runner's cloud role? | No | Yes | Only on weekends | The role belongs to the machine, not the workflow.
+## poisoned-pipelines.malicious-pull-requests
+Can a pull request run harmful code before it is merged? | Yes, through tests and build scripts | No, only merged code runs | Only if approved | The run starts when the request opens, before any review.
+Why is pull_request_target dangerous with a fork's code? | It runs with your project's rights | It skips the tests | It deletes the branch | That trigger has your secrets and write token.
+A PR title is put straight into a shell script. Risk? | It runs as part of the command | It is cut short | It fails to print | The title is pasted into the script before the shell reads it.
+## poisoned-pipelines.third-party-actions
+What can a third-party action reach? | Everything its job can | Only its own inputs | Only public files | It runs on the same machine with the same access.
+Which reference cannot be moved later? | A full commit hash | A version tag | A branch name | Tags and branches can be moved; a commit hash is tied to content.
+A downside of pinning? | Fixes do not arrive by themselves | Builds stop working daily | Secrets become visible | You must update the pin to receive repairs.
+## poisoned-pipelines.runner-isolation
+What can one job leave for the next on a reused runner? | Running programs and changed tools | Nothing | Only logs | The machine keeps its state between jobs.
+Are containers a strong wall with the Docker socket mounted? | No, there is no wall | Yes | Yes, if the job runs as a non-root user | The socket lets a container control the host.
+Should release builds use a cache untrusted jobs can write? | No | Yes, for speed | Yes, if small | A poisoned cache carries the attack into the release.
+## dependencies.vulnerable-packages
+Where do most of your dependencies come from? | Packages your packages bring in | Ones you chose by name | The operating system only | Each package you choose brings its own dependencies.
+What makes a flaw urgent? | Affected version, used part, and reachable | A high score alone | A recent date | All three decide whether an attacker can really use it.
+Best way to avoid painful upgrades? | Small, regular updates with tests | Waiting years | Never updating | Small steps are easy to test and never pile up.
+## dependencies.malicious-packages
+When can a harmful package first run? | During installation | Only when your app starts | After code review | Install scripts run before you ever use the package.
+What is typosquatting? | A harmful package with a look-alike name | A spelling error in your code | A slow registry | It relies on a mistyped or believable name.
+What does a lockfile give? | The exact versions and fingerprints each time | Automatic newest versions | Encryption of packages | The build installs exactly what was recorded or fails.
+## dependencies.sboms-and-updates
+What is an SBOM? | A list of the components in a release | A list of users | A firewall rule set | It lists what went into one release.
+Best thing to generate it from? | The finished product | The README | The design document | The product includes what the base image and build added.
+Does an SBOM show software is safe? | No | Yes | Yes, if signed | It only says what is inside, and may be incomplete.
+## scanning.kinds-of-scanning
+Which tool reads source without running it? | SAST | DAST | A load tester | SAST is static; DAST tests a running copy.
+Which checks packages against known flaws? | SCA | DAST | A linter for style | SCA matches your dependencies against vulnerability lists.
+Can scanners tell that one user may read another's data wrongly? | Usually not, they lack your rules | Yes, always | Yes, DAST proves it | Whether access is allowed depends on rules only you know.
+## scanning.infrastructure-code
+What shows the values that will really change? | The plan | The source file alone | The commit message | The plan resolves variables and modules into actual changes.
+Why protect Terraform state? | It can hold secrets in plain text | It is very large | It runs on users' machines | State records resource values, including passwords.
+What is drift? | Reality differing from the code | A slow pipeline | A failed test | Manual changes leave the code saying something no longer true.
+## scanning.triage-and-noise
+What do false alarms cost most? | Trust in every later report | Disk space | Build minutes only | People stop reading a tool that is often wrong.
+Adopting a scanner with 900 old findings: first? | Baseline them and show only new ones | Block all builds | Turn it off | New problems get fixed while the backlog is handled separately.
+The same finding keeps appearing. Best fix? | Change the template or default | Suppress each one | Raise severity | Fixing the source stops the finding from being created.
+## build-integrity.signing
+What does a valid signature prove? | Who signed it and that it is unchanged | That the code is safe | That it has no flaws | A signature is about origin and integrity, not quality.
+What should a verifier check? | That the expected signer signed it | That any signature exists | That the file is new | Anyone can sign with their own identity, so check whose it is.
+What should you sign and deploy by? | The content digest | The tag name | The file date | A digest names exact content; tags can be moved.
+## build-integrity.provenance-and-slsa
+What does provenance record? | Which source and process built the artifact | Who bought the software | Test coverage | It states where and how the artifact was made.
+Who should create it? | The build platform | A script inside the build | The user | Build steps could be taken over and write false records.
+Does good provenance mean reviewed code is harmless? | No | Yes | Yes at level 3 | It shows the build path, not whether the source is good.
+## build-integrity.registries
+Why is registry write access powerful? | It can change what runs in production | It shows user passwords | It edits source code | Whatever is stored there is what gets deployed.
+Who should push release images? | The pipeline only | Every developer laptop | Anyone with read access | One controlled identity makes every release traceable.
+How do you ensure what was tested is what runs? | Deploy by digest | Deploy the latest tag | Rebuild at deploy | The digest cannot point at different content later.
+## policy-gates.policy-as-code
+What is policy as code? | Rules written as testable programs | A PDF of rules | A yearly audit | Code can be reviewed, versioned and tested.
+Which check must not be skippable? | The one everything passes before production | The editor hint | A local hook | Earlier checks help but can be bypassed.
+A good denial message says: | what, why and how to fix it | only "denied" | the rule's line number only | People can act on it instead of just being stopped.
+## policy-gates.block-or-warn
+When is blocking right? | Clear harm, accurate check, and fixable | Any finding | When the check is new and noisy | Blocking on an unclear or wrong check teaches people to bypass it.
+What happens to warnings with no date? | They get ignored | They fix themselves | They block builds | Without a deadline nothing makes anyone act.
+How to roll out a gate? | Watch, warn, block new, then all | Block everything on day one | Never announce it | Each step shows who would be hit before it hurts.
+## policy-gates.exceptions
+A good exception has: | a reason, an owner and an end date | a verbal OK | no expiry | Then it is owned and comes back for a decision.
+Who should accept the risk? | Whoever bears the damage | The scanner | Any engineer | Risk acceptance belongs to the person accountable for the harm.
+Many ask for the same exception. Meaning? | The rule or tooling needs fixing | The teams are careless | Nothing | Repeated exceptions show the rule does not fit real work.
+## deploy-and-operate.safe-deployment
+Why release to a few users first? | A fault harms fewer and is easier to trace | It is cheaper | It skips testing | A small audience limits damage and points to the change.
+What should an approval name? | The exact digest and configuration | The sprint | Any recent build | Approval only means something if it names exactly what ships.
+Why can rollback be risky? | Old versions may have holes or not read new data | It is always impossible | It deletes logs | Going back can restore a flaw or meet data it cannot read.
+## deploy-and-operate.runtime-detection
+Why is odd behaviour easy to spot in a small container? | It normally does very little | It has no network card | It never restarts | With one job to do, anything else stands out.
+Which is suspicious in a one-program container? | A shell starting | The program answering requests | Writing to standard output | The program never needs a shell, so someone else started it.
+A container is compromised. First? | Isolate and keep evidence | Restart it | Delete the logs | Restarting destroys evidence and may not remove the cause.
+## deploy-and-operate.vulnerability-management
+An unchanged server over two years becomes: | more exposed as flaws are found | safer | unaffected | The code is the same but more of its flaws become known.
+What should drive patch urgency? | Exposure, active use, automation and impact | Alphabetical order | Score alone | Those show how likely and how harmful an attack is.
+What is a firewall rule in front of an unpatched flaw? | A temporary bridge with an end date | A full repair | Useless | It reduces reach but leaves the flaw in place.

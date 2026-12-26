@@ -1,0 +1,28 @@
+title: Data and RAG
+level: intermediate
+summary: >-
+  How LLM systems leak and get poisoned through their data. Sensitive information in prompts,
+  logs and outputs, access control and poisoning in retrieval, and attacks on training data.
+boss:
+  questions:
+    - q: >-
+        An internal RAG assistant indexes a shared drive. An intern asks it about executive
+        compensation and gets an accurate answer. Explain what went wrong technically and how the
+        retrieval layer should work.
+      rubric:
+        - The index was built with broad access and retrieval did not check the asking user's permissions
+        - The application's access was used in place of the user's, bypassing the source system's access control
+        - Each chunk should carry access metadata from its source document, and retrieval must filter by the user's entitlements before anything reaches the model
+        - Permission changes and deletions in the source must propagate to the index
+      followups:
+        - Why not just instruct the model to withhold confidential information?
+    - q: >-
+        List the places sensitive data can end up when an organization deploys an LLM application, beyond
+        the model's answer itself.
+      rubric:
+        - Prompts and conversation logs, including at the model provider
+        - Vector stores and caches holding document content
+        - Monitoring, tracing and analytics systems that capture inputs and outputs
+        - Training or fine-tuning data if conversations are reused, and long-term memory features
+      followups:
+        - Which of those is most often forgotten in a privacy review?

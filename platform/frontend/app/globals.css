@@ -1,0 +1,133 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* Dark mode (default): neutrals tinted like the dark water a neon tetra lives in. */
+  :root {
+    color-scheme: dark;
+    --c-fg:   255 255 255;
+    /* Accent: the neon stripe of the fish. It marks what you can act on and where you are.
+       Green, amber and red stay for right, shaky or due, and wrong. */
+    --c-accent300: 165 243 252;
+    --c-accent400: 34 211 238;
+    --c-accent500: 6 182 212;
+    --c-accent950: 8 47 66;
+    --c-action: 34 211 238;
+    --c-action-hover: 103 232 249;
+    --c-action-fg: 8 18 32;
+    --c-n50:   248 250 252;
+    --c-n100:  237 242 248;
+    --c-n200:  219 227 238;
+    --c-n300:  192 204 221;
+    --c-n400:  150 165 187;
+    --c-n500:  121 137 162;
+    --c-n600:  84 100 126;
+    --c-n700:  48 63 89;
+    --c-n800:  29 41 62;
+    --c-n900:  17 26 43;
+    --c-n950:  9 14 25;
+    --c-emerald300: 110 231 183;
+    --c-emerald400: 52 211 153;
+    --c-emerald950: 2 44 34;
+    --c-amber200: 253 230 138;
+    --c-amber300: 252 211 77;
+    --c-amber400: 251 191 36;
+    --c-amber900: 120 53 15;
+    --c-amber950: 69 26 3;
+    --c-red300: 252 165 165;
+    --c-red400: 248 113 113;
+    --c-sky300: 125 211 252;
+    --c-sky400: 56 189 248;
+    --c-sky950: 8 47 73;
+  }
+  /* Light mode — inverted scale, same token names */
+  .light {
+    color-scheme: light;
+    --c-fg:   15 23 42;
+    --c-accent300: 21 94 117;
+    --c-accent400: 14 116 144;
+    --c-accent500: 8 145 178;
+    --c-accent950: 207 250 254;
+    --c-action: 14 116 144;
+    --c-action-hover: 21 94 117;
+    --c-action-fg: 255 255 255;
+    --c-n50:   2 6 23;
+    --c-n100:  15 23 42;
+    --c-n200:  30 41 59;
+    --c-n300:  51 65 85;
+    --c-n400:  71 85 105;
+    --c-n500:  91 107 130;
+    --c-n600:  148 163 184;
+    --c-n700:  203 213 225;
+    --c-n800:  226 232 240;
+    --c-n900:  241 245 249;
+    --c-n950:  250 252 254;
+    --c-emerald300: 4 120 87;
+    --c-emerald400: 4 120 87;
+    --c-emerald950: 209 250 229;
+    --c-amber200: 146 64 14;
+    --c-amber300: 180 83 9;
+    --c-amber400: 180 83 9;
+    --c-amber900: 252 211 77;
+    --c-amber950: 254 243 199;
+    --c-red300: 185 28 28;
+    --c-red400: 220 38 38;
+    --c-sky300: 3 105 161;
+    --c-sky400: 2 132 199;
+    --c-sky950: 224 242 254;
+  }
+  body {
+    @apply bg-neutral-950 text-neutral-100 antialiased;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  ::selection { background: rgb(var(--c-accent400) / 0.3); }
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-accent400));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+@layer components {
+  /* Rendered lesson and Oracle markdown. */
+  .link { @apply text-accent-400 underline underline-offset-2 hover:text-accent-300; }
+  .page-title { @apply text-2xl font-semibold tracking-tight text-neutral-100 sm:text-3xl; }
+  /* The fish's two stripes, blue over red. Only on where you are and what is next. */
+  .stripe { background: linear-gradient(#22d3ee 50%, #f43f5e 50%); }
+
+  .md { @apply text-[15px] leading-7 text-neutral-300 max-w-[72ch]; }
+  .md > * + * { @apply mt-4; }
+  .md h2 { @apply mt-10 text-xl font-semibold text-neutral-100; }
+  .md h3 { @apply mt-8 text-base font-semibold text-neutral-100; }
+  .md h4 { @apply mt-6 text-sm font-semibold text-neutral-200; }
+  .md > :first-child { @apply mt-0; }
+  .md strong { @apply font-semibold text-neutral-100; }
+  .md a { @apply link; }
+  .md ul { @apply list-disc pl-5 space-y-1.5; }
+  .md ol { @apply list-decimal pl-5 space-y-1.5; }
+  .md code { @apply rounded bg-neutral-800 px-1.5 py-0.5 text-[13px] text-neutral-200; }
+  .md pre { @apply overflow-x-auto rounded-lg border border-neutral-800 bg-neutral-900 p-4 text-[13px] leading-6; }
+  .md pre code { @apply bg-transparent p-0; }
+  .md-table { @apply overflow-x-auto; }
+  .md table { @apply w-full border-collapse text-sm; }
+  .md th { @apply border-b border-neutral-700 px-3 py-2 text-left font-semibold text-neutral-200; }
+  .md td { @apply border-b border-neutral-800 px-3 py-2 align-top; }
+  .md-compact { @apply text-sm leading-6; }
+  .md-compact > * + * { @apply mt-2.5; }
+
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40; }
+  .btn-primary { @apply btn bg-action font-semibold text-action-fg hover:bg-action-hover; }
+  /* Nothing to send yet: plainly inactive, not a faded accent. */
+  .btn-primary:disabled { @apply bg-neutral-800 text-neutral-500 opacity-100; }
+  .btn-quiet { @apply btn border border-neutral-700 text-neutral-200 hover:border-neutral-500 hover:bg-white/5; }
+  .field { @apply w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-accent-400 focus:outline-none focus:ring-2 focus:ring-accent-400/25; }
+  .panel { @apply rounded-xl border border-neutral-800 bg-neutral-900/40; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; }
+}

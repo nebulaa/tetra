@@ -1,0 +1,40 @@
+title: Foundations
+tagline: The shared vocabulary
+description: >-
+  The ground every track stands on: Linux, git and HTTP, threat modeling and shared words, networks,
+  cryptography and identity, and how flaws are ranked and incidents handled.
+order: 0
+boss:
+  scenarios:
+    - q: >-
+        A teammate wants to ship a small internal web service. It takes a user id from the URL, reads that
+        user's record from a database, and writes each request, headers included, to a log file. Walk me
+        through how you would threat model it and what you would change.
+      rubric:
+        - Identifies the assets (user records, credentials in headers) and the trust boundaries (caller to service, service to database)
+        - Raises the missing authorization check, so one user could read another user's record by changing the id
+        - Raises that logging full headers writes credentials to the log, and says to redact or omit them
+        - Applies least privilege to the service's database credential (read only, only the tables it needs)
+      followups:
+        - Which STRIDE categories apply to the flow from the service to the database?
+        - The team says the service is internal so none of this matters. What do you say?
+    - q: >-
+        Explain least privilege to a developer who says giving their service admin rights "just makes things
+        work". Use the CIA triad to describe what is actually at risk.
+      rubric:
+        - Defines least privilege as the minimum permissions needed for the task and nothing more
+        - Explains blast radius, meaning what an attacker can do with the credential if the service is compromised
+        - Ties admin rights to confidentiality (read everything) and integrity (change or delete everything), and availability if resources can be destroyed
+        - Offers a practical path, such as starting from the specific actions and resources the service uses
+      followups:
+        - How would you find out which permissions the service really uses?
+    - q: >-
+        You are reviewing a repository before a release. What would you check in git and in the HTTP behaviour
+        of the service, and why does each check matter?
+      rubric:
+        - Protected main branch with required review, so no unreviewed change reaches production
+        - Looks for secrets committed to the repository or its history
+        - Checks that protected endpoints reject requests with no or invalid credentials
+        - Checks security response headers such as HSTS, CSP and X-Content-Type-Options
+      followups:
+        - A secret was committed last week and then deleted in a later commit. Is that enough?

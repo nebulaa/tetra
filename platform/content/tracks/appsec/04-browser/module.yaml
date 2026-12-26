@@ -1,0 +1,28 @@
+title: The browser
+level: intermediate
+summary: >-
+  Your code also runs on machines you do not control, next to pages you did not write. How a stranger's script gets into your
+  page, how another site can act in your user's name, and which rules you can ask the browser to enforce.
+boss:
+  questions:
+    - q: >-
+        Explain the difference between cross-site scripting and cross-site request forgery, and why the first makes most defences
+        against the second useless.
+      rubric:
+        - With cross-site scripting, the attacker's code runs inside your page, with everything the page may do
+        - With request forgery, another site makes the browser send a request, and cannot see the answer
+        - A script inside the page can read the anti-forgery token and send requests that look right
+        - So scripting comes first in importance, and the other still needs its own defence
+      followups:
+        - Which of the two does HttpOnly help against, and how much?
+    - topic: csp-and-headers
+      q: >-
+        You may add three things to an old web application in one day, all of them in response headers and cookie settings. Which three, and
+        what does each leave unsolved?
+      rubric:
+        - Chooses with reasons, such as cookie settings, a content security policy starting with reports, framing rules or strict transport security
+        - Says what each one protects against
+        - Says that headers limit the damage, and that the flaws in the code remain
+        - Knows that a strict script policy may break an old application, and introduces it in report mode
+      followups:
+        - How would you find out whether a header broke something for real users?

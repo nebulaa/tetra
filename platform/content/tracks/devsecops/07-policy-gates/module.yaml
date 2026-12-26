@@ -1,0 +1,27 @@
+title: Policy gates
+level: advanced
+summary: >-
+  A rule that a machine checks is kept on Friday evening too. A badly made one stops everybody and is switched off by Monday. Learn to write rules as code, to decide which of them may block, and
+  to handle the exceptions that always come.
+boss:
+  questions:
+    - topic: block-or-warn
+      q: >-
+        The board asks for "a gate that lets no critical flaw into production". Turn this into something that works, and tell the board what it will and will not do.
+      rubric:
+        - Makes it precise, for example reachable, with a repair available, and known to be used in attacks
+        - Tries it quietly first, and shows how often it would have blocked
+        - Has an exception with an owner and an end date, and an emergency way
+        - Says that flaws found after the release need something else, namely watching what is running
+        - Says that no gate can find unknown flaws
+      followups:
+        - In the first week, it blocks the repair of an incident. What does this tell you?
+    - q: >-
+        A team lead says that your rules cost them two days a month, and that other companies do without them. How do you lead this conversation?
+      rubric:
+        - Listens and asks for the concrete cases, and looks at the records of what was blocked
+        - Checks for each rule what it has prevented, and drops or improves those without use
+        - Looks for a way in which the right thing happens by itself, through templates and defaults
+        - Stands by the few rules that matter, with a clear reason
+      followups:
+        - The team lead is right about one of your favourite rules. What now?

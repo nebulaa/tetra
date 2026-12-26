@@ -1,0 +1,19 @@
+# Placeholder names shared by every Exhibit. Exhibits may only use the account ids, repositories and hosts listed
+# here, so that no real one slips in. The API checks this at startup. The company makes booking software for clinics.
+accounts:
+  - {id: "111122223333", name: production}
+  - {id: "222233334444", name: development}
+  - {id: "333344445555", name: log archive}
+  - {id: "555566667777", name: tooling}
+  - {id: "666677778888", name: management}
+outsiders:
+  - {id: "444455556666", name: monitoring vendor}
+  - {id: "777788889999", name: a stranger}
+repositories:
+  - {name: acme/bookings}
+  - {name: acme/platform}
+  - {name: acme/assistant}
+hosts:
+  - app.acme.example
+  - api.acme.example
+  - assistant.acme.example
