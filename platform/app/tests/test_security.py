@@ -143,6 +143,14 @@ def test_a_busy_database_does_not_stop_the_start_or_lose_a_key(monkeypatch):
     assert b"sk-old" not in _database_bytes() and b"s3-old" not in _database_bytes()
 
 
+def test_a_damaged_database_does_not_stop_the_start(monkeypatch):
+    def malformed():
+        raise sqlite3.DatabaseError("database disk image is malformed")
+
+    monkeypatch.setattr(db, "compact", malformed)
+    keystore.move_out_of_database()
+
+
 def test_saving_two_secrets_at_once_keeps_both():
     for n in range(50):
         gate = threading.Barrier(2)
