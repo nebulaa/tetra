@@ -1,4 +1,4 @@
-import type { AiSettings, AiStatus, BackupSettings, Fight, Lesson, Player, Quiz, RangeInfo, Spar, TopicPage, TrackNode } from "./types";
+import type { AiSettings, AiStatus, BackupSettings, Drill, Fight, Lesson, Player, Quiz, RangeInfo, Spar, TopicPage, TrackNode } from "./types";
 
 const API_BASE = process.env.API_BASE_URL ?? "http://api:8000";
 
@@ -25,6 +25,7 @@ export const getTopic = (id: string) => serverFetch<TopicPage>(`/api/topic/${enc
 export const getQuiz = (id: string) => serverFetch<Quiz>(`/api/quiz/${encodeURIComponent(id)}`);
 export const getLessons = () => serverFetch<{ lessons: Lesson[] }>("/api/workshop");
 export const getSpar = (id: string) => serverFetch<Spar>(`/api/spar/${encodeURIComponent(id)}`);
+export const getDrill = (id: string) => serverFetch<Drill>(`/api/drill/${encodeURIComponent(id)}`);
 export const getFight = (id: string) => serverFetch<Fight>(`/api/boss/${encodeURIComponent(id)}`);
 
 export function trackProgress(track: TrackNode, player: Player) {

@@ -307,6 +307,9 @@ class MockProvider:
             payload = {}
         if "struggles_in_a_row" in payload:
             return json.dumps(_mock_spar(payload))
+        if "learner_answer" in payload:
+            words = len(payload["learner_answer"].split())
+            return json.dumps({"result": "right" if words >= 8 else "partly" if words >= 4 else "wrong", "say": "Mock marking by answer length."})
         if "written_by" in payload:
             return json.dumps(_mock_assistant(payload))
         if "references" in payload:

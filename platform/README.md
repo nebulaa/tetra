@@ -79,6 +79,7 @@ AI_PROVIDER=anthropic AI_API_KEY=sk-ant-... docker compose up --build
 - **Range.** Break an assistant, on the AI Security page, has a pretend support assistant with fake tools and data. Attack it with a ticket, limit its tools, and attack again. It is optional and earns no XP. An attack makes up to six short requests to your model, and checking your limits makes none.
 - **Pages.** They show little at once. A track is a mind map of its topics (a list on a phone), and a topic folds away its deep dive, checks and links. **Ask** your tutor from the corner of a topic.
 - **Workshop.** Plan your next lesson on any security or technology topic. Your AI model writes it in a few minutes, with practice and a test. Nobody reviews these lessons. They earn XP but are not part of any track.
+- **Drill.** Five to ten small exercises on a topic, marked at once: multiple choice against a clock you can turn off, steps to put in order, a command to type in a practice terminal that runs nothing, and a passage to read, put away and explain in your own words. A few choices come from earlier topics. What you miss comes back at the end. Finishing pays 10 XP, once a day for each topic, and checks nothing off. With no model, you compare your own explanation with a good answer. Ordering and terminal cards exist for Foundations so far.
 - **Names.** In Settings you can set your name and your tutor's (Oracle by default).
 - **Voice.** In Chrome and Edge, **Dictate** fills the answer box from your microphone. You can edit the text before answering. Browser speech recognition may send audio to the browser vendor.
 
@@ -136,6 +137,7 @@ content/quiz/<track>.txt                       three quick-check questions a top
 content/tracks/<track>/<nn-module>/module.yaml title, summary, and the module test's questions
 content/tracks/<track>/<nn-module>/<nn-topic>.md   frontmatter, then the deep dive in markdown
 ```
+content/drills/<track>.yaml                    order and terminal cards for drills, optional
 
 A topic's frontmatter:
 
@@ -196,6 +198,25 @@ boss:                          # the topic's test
 `app/iam_policy.py` lists the parts of the policy language a Repair can use.
 
 Exhibits may only use the account ids, repositories and hosts listed in `company.yaml`, so that no real one slips in.
+Drill cards for a topic, in `content/drills/<track>.yaml`. Every topic has a drill without them, made from its quick check, checks and page:
+
+```yaml
+basics.linux-git-http:           # module.topic
+  order:
+    - q: You found a leaked key. Put the response in order.
+      steps: [Replace the key, Check the logs for its use, Move the new key to a secrets manager]   # 3 to 7, in the right order
+      why: The old key is already out, so replacing it comes first.
+  terminal:
+    - q: List everything in /etc/app, hidden files included, with permissions.
+      accept: ["ls -la /etc/app"]  # the first is shown as the answer. The order of options does not matter; list other ways that work
+      extra: ["-h"]                # options that may be added and change nothing that matters
+      hint: "ls lists. One option asks for the long format, another for all files."
+      output: "..."                # what the pretend terminal prints. Optional
+      why: "-l shows permissions and -a shows hidden files."
+```
+
+Only ask for an order that has one right answer.
+
 
 Leave the body empty, or set `draft: true`, to ship a topic with a summary, resources, checks and test before its deep dive is written. To list a track as planned, give its `track.yaml` `status: coming_soon` and an `outline`.
 
@@ -224,6 +245,7 @@ API_BASE_URL=http://127.0.0.1:8000 npm run dev
 | `app/tutor.py` | Prompts for the tutor and for scoring |
 | `app/ai/` | Model providers and their settings |
 | `app/keystore.py` | Stores API keys, apart from the database |
+| `app/drill.py`, `app/commands.py` | Deals and marks drills; compares typed commands without running them |
 | `app/backup.py` | Archives, folder backup, S3 upload |
 | `app/sources/owasp-cheatsheets/` | OWASP Cheat Sheet Series, CC BY-SA 4.0, unmodified |
 | `frontend/` | Next.js interface |

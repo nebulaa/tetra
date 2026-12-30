@@ -10,6 +10,7 @@ interface Props {
   questions: Quiz["questions"];
   /** Where Practice is, when a model is connected. */
   practise: string | null;
+  drill: string | null;
 }
 
 interface Mark { right: boolean; answer: string; why: string }
@@ -17,7 +18,7 @@ interface Mark { right: boolean; answer: string; why: string }
 interface Result { correct: number; total: number; passed: boolean; can_test: boolean }
 
 /** One question at a time: is this topic already known? */
-export default function QuickCheck({ topicId, questions, practise }: Props) {
+export default function QuickCheck({ topicId, questions, practise, drill }: Props) {
   const router = useRouter();
   const [answers, setAnswers] = useState<string[]>([]);
   /** For the question on screen, once it is answered. */
@@ -80,6 +81,7 @@ export default function QuickCheck({ topicId, questions, practise }: Props) {
         <div className="mt-5 flex flex-wrap items-center gap-3">
           {result.passed && result.can_test && <TestButton tier="topic" targetId={topicId} label="Take the test" />}
           {!result.passed && practise && <Link href={practise} className="btn-primary">Practise</Link>}
+          {!result.passed && drill && <Link href={drill} className={practise ? "btn-quiet" : "btn-primary"}>Drill</Link>}
           <button onClick={() => router.refresh()} className="btn-quiet">Read</button>
         </div>
       </div>

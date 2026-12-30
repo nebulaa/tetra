@@ -27,6 +27,9 @@ PROGRESS_TABLES = (
     "quick_checks",
 )
 
+# The reason recorded with the XP a Drill pays.
+DRILL = "drill"
+
 
 def _conn() -> sqlite3.Connection:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -351,8 +354,16 @@ def total_xp() -> int:
         return conn.execute("SELECT COALESCE(SUM(amount), 0) AS xp FROM xp_events").fetchone()["xp"]
 
 
+def drilled_today(topic_id: str) -> bool:
+    with _conn() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM xp_events WHERE reason = ? AND ref = ? AND substr(at, 1, 10) = ?", (DRILL, topic_id, now().date().isoformat())
+        ).fetchone()
+    return row is not None
+
+
 def mark_active() -> None:
-    """The learner answered something today, in a Spar or a fight."""
+    """The learner answered something today, in a Spar, a Drill or a fight."""
     with _conn() as conn:
         conn.execute("INSERT OR IGNORE INTO active_days (day) VALUES (?)", (now().date().isoformat(),))
 

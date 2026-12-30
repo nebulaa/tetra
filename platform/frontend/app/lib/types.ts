@@ -191,6 +191,30 @@ export interface Lesson {
   under: string;
 }
 
+/** One small exercise. `topic_id` can be an earlier topic, and `n` is its place in that topic's file. */
+export type DrillCard = { topic_id: string; n: number; q: string } & (
+  | { kind: "choice"; options: string[]; seconds: number }
+  | { kind: "order"; steps: string[] }
+  | { kind: "terminal" }
+  | { kind: "explain"; passage: string }
+);
+
+export interface Drill { topic_id: string; title: string; href: string; cards: DrillCard[] }
+
+export interface CardMark {
+  /** Null when no model could judge it and the learner compares. */
+  result: "right" | "partly" | "wrong" | null;
+  say: string;
+  answer?: string;
+  steps?: string[];
+  output?: string;
+  hint?: string;
+  /** A command that is off. It can be typed again. */
+  retry?: boolean;
+}
+
+export interface DrillEnd { xp_awarded: number; streak: Player["streak"] }
+
 export interface SparIdea { id: string; title: string; clarity: "unseen" | "shaky" | "clear" }
 
 /** The opening turn has only a question. */

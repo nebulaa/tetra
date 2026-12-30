@@ -14,6 +14,7 @@ import backup
 import boss
 import content
 import db
+import drill
 import game
 import keystore
 import names
@@ -337,6 +338,43 @@ async def reply_spar(topic_id: str, body: SparMessage, tasks: BackgroundTasks):
     if result["turns"][-1]["cleared"]:
         tasks.add_task(backup.run)
     return result
+
+
+# ── Drills ────────────────────────────────────────────────────────────────────
+
+class CardAnswer(BaseModel):
+    text: str = ""
+    # The steps of an order card, as the learner arranged them.
+    steps: list[str] = Field(default=[], max_length=20)
+
+
+@app.get("/api/drill/{topic_id}")
+def get_drill(topic_id: str):
+    try:
+        return drill.deal(topic_id)
+    except drill.DrillError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+
+
+@app.post("/api/drill/{topic_id}/finish")
+def finish_drill(topic_id: str, tasks: BackgroundTasks):
+    try:
+        result = drill.finish(topic_id)
+    except drill.DrillError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+    if result["xp_awarded"]:
+        tasks.add_task(backup.run)
+    return result
+
+
+@app.post("/api/drill/{topic_id}/{kind}/{n}")
+async def mark_card(topic_id: str, kind: str, n: int, body: CardAnswer):
+    # Only an explain card is read by the model, so the others never wait for it.
+    provider = await ready_provider() if kind == "explain" and body.text.strip() else None
+    try:
+        return await drill.mark(topic_id, kind, n, body.text, body.steps, provider)
+    except drill.DrillError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
 
 
 # ── Workshop ──────────────────────────────────────────────────────────────────

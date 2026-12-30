@@ -25,6 +25,7 @@ function NextTopic({ player, spar, ai }: { player: Player; spar: Spar; ai: AiSta
         ) : (
           <Link href={next.href} className={spar.ready ? "btn-quiet" : "btn-primary"}>Learn</Link>
         )}
+        <Link href={`${next.href}/drill`} className="btn-quiet">Drill</Link>
         <Link href={ai.available ? next.href : "/settings#ai"} className="btn-quiet">{ai.available ? "Read" : "Connect a model"}</Link>
       </div>
     </>
