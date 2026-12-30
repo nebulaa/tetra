@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Run Tetra. `./tetra` starts it and opens the browser; `./tetra help` lists the rest.
+# `./tetra install` makes it work as plain `tetra` from any folder.
+# Works with the bash 3.2 that macOS ships.
+set -euo pipefail
+
+# The command can be a link in another folder, so follow it back to the repository.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case "$target" in
+    /*) self=$target ;;
+    *) self=$(dirname "$self")/$target ;;
+  esac
+done
+home=$(cd "$(dirname "$self")" && pwd)
+# What to call it in messages: the way it was typed.
+me=./tetra
+[ ! -L "$0" ] || me=tetra
+cd "$home/platform"
+
+usage() {
+  cat <<EOF
+$me           start Tetra and open it in the browser
+$me stop      stop it; your progress is kept
+$me update    get the latest version and start it
+$me logs      show what it is doing, for troubleshooting
+$me install   make plain "tetra" work from any folder
+
+Options, set before the command:
+  PORT=8090 $me       use this port; the default is the first free one from 8080
+  NO_OPEN=1 $me       do not open the browser
+EOF
+}
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+need_docker() {
+  command -v docker >/dev/null 2>&1 || fail "Tetra needs Docker. Install Docker Desktop from https://docs.docker.com/get-docker/, start it, and run $me again."
+  docker compose version >/dev/null 2>&1 || fail "Your Docker has no Compose v2. Update Docker Desktop, or install the docker-compose-plugin package."
+  docker info >/dev/null 2>&1 || fail "Docker is installed but not answering. Start Docker Desktop (on Linux: sudo systemctl start docker). On WSL, turn on WSL integration for this distro in Docker Desktop. If it is running, your user may not be allowed to use it."
+}
+
+running_port() {
+  local address
+  address=$(docker compose port frontend 3000 2>/dev/null) || return 0
+  echo "${address##*:}"
+}
+
+taken() {
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+
+# The port asked for, else the one Tetra already uses, else the first free one.
+choose_port() {
+  local port=${PORT:-}
+  [ -n "$port" ] || port=$(sed -n 's/^PORT=//p' .env 2>/dev/null | tail -n 1 | tr -d "\"' \r")
+  [ -n "$port" ] || port=$(running_port)
+  if [ -z "$port" ]; then
+    port=8080
+    while taken "$port"; do
+      port=$((port + 1))
+      [ "$port" -lt 8100 ] || fail "Ports 8080 to 8099 are all in use. Choose another: PORT=9000 $me"
+    done
+  fi
+  echo "$port"
+}
+
+open_browser() {
+  [ -z "${NO_OPEN:-}" ] || return 0
+  if command -v explorer.exe >/dev/null 2>&1; then
+    explorer.exe "$1" >/dev/null 2>&1 || true # it reports failure even when it works
+  elif [ "$(uname)" = Darwin ]; then
+    open "$1" || true
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+install() {
+  local bin=$HOME/.local/bin
+  local link=$bin/tetra
+  if [ -e "$link" ] || [ -L "$link" ]; then
+    [ -L "$link" ] && [ "$(readlink "$link")" = "$home/tetra" ] || fail "$link already exists and is something else. Remove it first."
+  fi
+  mkdir -p "$bin"
+  ln -sf "$home/tetra" "$link"
+  echo "Done. Type tetra in any folder to start it."
+  case ":$PATH:" in
+    *":$bin:"*) ;;
+    *) echo "First add this line to ~/.zshrc or ~/.bashrc and open a new terminal: export PATH=\"\$HOME/.local/bin:\$PATH\"" ;;
+  esac
+}
+
+start() {
+  need_docker
+  PORT=$(choose_port)
+  export PORT
+  local url="http://localhost:$PORT" tries=0
+
+  echo "Building Tetra. The first time takes a few minutes."
+  # Offline, or with a broken change, the version built last time still runs.
+  docker compose build || echo "The build failed for the reason above. Trying the version you already had." >&2
+  docker compose up -d --no-build || fail "Tetra did not start. The reason is above. If the port is in use, choose another: PORT=8090 $me"
+
+  printf 'Waiting for it to be ready'
+  until curl -fs -o /dev/null --max-time 3 "$url/api/player"; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 60 ]; then
+      echo
+      docker compose logs --tail 25 api
+      fail "Tetra started but is not answering. The log above usually says why."
+    fi
+    printf .
+    sleep 1
+  done
+  echo
+  echo "Tetra is ready: $url"
+  echo "Stop it with $me stop"
+  open_browser "$url"
+}
+
+# Read whole before it runs, because an update can replace this file.
+main() {
+  case "${1:-start}" in
+    start) start ;;
+    stop)
+      need_docker
+      docker compose down
+      ;;
+    update)
+      need_docker
+      git pull --ff-only || fail "The update could not be downloaded. The reason is above. Nothing was changed."
+      exec "$home/tetra" start
+      ;;
+    logs)
+      need_docker
+      docker compose logs --tail 100 -f
+      ;;
+    install) install ;;
+    help | -h | --help) usage ;;
+    *)
+      usage >&2
+      exit 2
+      ;;
+  esac
+}
+
+main "$@"
+exit

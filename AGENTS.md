@@ -5,7 +5,7 @@ Tetra is a local web app in `platform/`. Follow these steps to install, start an
 ## 1. Check prerequisites
 
 ```bash
-docker compose version    # must print v2 or later
+docker compose version    # must print v2 or later; ./tetra checks this too
 ```
 
 If Docker is missing, tell the user to install Docker Desktop (or Docker Engine with the Compose plugin) and stop. On WSL, Docker Desktop's WSL integration must be enabled for the distro.
@@ -13,11 +13,10 @@ If Docker is missing, tell the user to install Docker Desktop (or Docker Engine 
 ## 2. Start
 
 ```bash
-cd platform
-docker compose up --build -d
+NO_OPEN=1 ./tetra
 ```
 
-The first build takes a few minutes. Port 8080 is used by default; if it is taken, start with `PORT=8090 docker compose up --build -d`.
+Run it from the repository root. It builds, picks the first free port from 8080, waits until the app answers and prints the address. The first build takes a few minutes. `PORT=8090 NO_OPEN=1 ./tetra` chooses the port. Use the printed port in place of 8080 below.
 
 ## 3. Verify
 
@@ -26,7 +25,7 @@ curl -s http://localhost:8080/api/player         # JSON with "level": 1 for a ne
 curl -s http://localhost:8080/api/ai/status      # "available": true once a model is reachable
 ```
 
-If the first call fails, read `docker compose logs api`. A content file that fails validation stops the API at startup and the log names the file and the problem.
+If the first call fails, run `docker compose logs api` in `platform/`. A content file that fails validation stops the API at startup and the log names the file and the problem.
 
 ## 4. Connect an AI model
 
@@ -49,13 +48,13 @@ Providers: `anthropic`, `openai`, `google`, `openrouter`, `deepseek`, `ollama`, 
 
 ## 5. Hand over
 
-Tell the user to open http://localhost:8080. A new install opens a short setup and then Foundations. Mention that progress is in `platform/progress/` and automatic backups are in `platform/backups/`.
+Tell the user to open the printed address, and that `./tetra` starts the app from now on (`./tetra install` makes that plain `tetra` from any folder). A new install opens a short setup and then Foundations. Mention that progress is in `platform/progress/` and automatic backups are in `platform/backups/`.
 
 ## Stopping and updating
 
 ```bash
-docker compose down                 # stop; progress is kept
-git pull && docker compose up --build -d   # update
+./tetra stop       # progress is kept
+./tetra update     # git pull, rebuild, start
 ```
 
 Do not delete `platform/progress/`. It holds the user's progress and saved settings.
