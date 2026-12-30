@@ -91,6 +91,14 @@ def test_a_swapped_database_cannot_send_the_key_elsewhere():
     assert ai.load_settings()["api_key"] == ""
 
 
+def test_an_old_database_put_back_does_not_replace_a_newer_key():
+    ai.save_settings("openai", "m", "", "sk-new")
+    db.set_setting("ai", {"provider": "openai", "model": "m", "base_url": "", "api_key": "sk-replaced"})
+    keystore.move_out_of_database()
+    assert ai.load_settings()["api_key"] == "sk-new"
+    assert b"sk-replaced" not in _database_bytes()
+
+
 def test_clearing_a_key_removes_it_from_the_file():
     ai.save_settings("openai", "m", "", "sk-secret")
     ai.save_settings("openai", "m", "", "")
@@ -105,8 +113,8 @@ def test_an_erase_that_failed_is_finished_on_the_next_start(monkeypatch):
         raise sqlite3.OperationalError("disk full")
 
     monkeypatch.setattr(db, "compact", fails)
-    with pytest.raises(sqlite3.OperationalError):
-        keystore.move_out_of_database()
+    keystore.move_out_of_database()  # a full disk must not stop the app from starting
+    assert ai.load_settings()["api_key"] == "sk-old"
     monkeypatch.setattr(db, "compact", lambda: (calls.append(1), compact()))
     keystore.move_out_of_database()
     keystore.move_out_of_database()
@@ -136,6 +144,34 @@ def test_a_save_the_database_refuses_keeps_the_old_key(monkeypatch):
         with pytest.raises(sqlite3.OperationalError):
             ai.save_settings("google", "g", "", "sk-new")
     assert ai.load_settings()["api_key"] == "sk-old"
+
+
+def test_an_s3_save_the_database_refuses_keeps_the_old_secret(monkeypatch):
+    backup.save_settings(True, 5, {"bucket": "b", "secret_key": "old"})
+
+    def refuses(key, value):
+        raise sqlite3.OperationalError("database is locked")
+
+    with monkeypatch.context() as m:
+        m.setattr(db, "set_setting", refuses)
+        with pytest.raises(sqlite3.OperationalError):
+            backup.save_settings(True, 5, {"bucket": "other", "secret_key": "new"})
+    assert backup.load_settings()["s3"]["secret_key"] == "old"
+
+
+def test_a_damaged_file_is_set_aside_and_not_overwritten():
+    keystore.put("ai", {"api_key": "sk-only-copy"})
+    file = keystore.SECRETS_DIR / "secrets.json"
+    file.write_text(file.read_text() + "}")
+    assert keystore.get("ai") == {}
+    keystore.put("backup", {"secret_key": "s"})
+    assert "sk-only-copy" in (keystore.SECRETS_DIR / "secrets.json.damaged").read_text()
+    assert keystore.get("backup") == {"secret_key": "s"}
+
+
+def test_settings_without_a_key_need_no_keystore():
+    ai.save_settings("mock", "", "", "")
+    assert not keystore.SECRETS_DIR.exists()
 
 
 def test_starting_the_app_moves_the_keys(tmp_path):

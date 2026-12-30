@@ -135,7 +135,10 @@ def move_key_to_keystore() -> bool:
     if not saved or "api_key" not in saved:
         return False
     if api_key := saved.pop("api_key"):
-        _store_key(saved["provider"], saved.get("base_url"), api_key)
+        stored = keystore.get(_KEY)
+        # An old copy of the database put back must not replace a newer key for the same place.
+        if (stored.get("provider"), stored.get("address")) != (saved["provider"], _address(saved["provider"], saved.get("base_url"))):
+            _store_key(saved["provider"], saved.get("base_url"), api_key)
     db.set_setting(_KEY, saved)
     return True
 

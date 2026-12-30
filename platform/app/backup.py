@@ -88,20 +88,25 @@ def load_settings() -> dict:
 def save_settings(local: bool, keep: int, s3: dict) -> None:
     """`secret_key=None` keeps the stored secret."""
     secret = s3.get("secret_key")
+    previous = keystore.get(_SETTINGS_KEY)
     if secret is not None:
         secret = str(secret).strip()
         keystore.put(_SETTINGS_KEY, {"secret_key": secret} if secret else {})
-    db.set_setting(
-        _SETTINGS_KEY,
-        {
-            "local": bool(local),
-            "keep": max(1, int(keep)),
-            "s3": {
-                "enabled": bool(s3.get("enabled", False)),
-                **{field: str(s3.get(field, "")).strip() for field in _S3_FIELDS},
+    try:
+        db.set_setting(
+            _SETTINGS_KEY,
+            {
+                "local": bool(local),
+                "keep": max(1, int(keep)),
+                "s3": {
+                    "enabled": bool(s3.get("enabled", False)),
+                    **{field: str(s3.get(field, "")).strip() for field in _S3_FIELDS},
+                },
             },
-        },
-    )
+        )
+    except BaseException:
+        keystore.put(_SETTINGS_KEY, previous)  # the old settings still stand, so their secret must too
+        raise
 
 
 def move_secret_to_keystore() -> bool:

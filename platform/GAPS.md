@@ -4,7 +4,7 @@ State of `platform/`. Updated 2026-12-26.
 
 ## Verified
 
-- **Tests.** 399 pass (`pytest` in `app/`). They cover the rules, tests, practice, the Workshop, the path, the capstone, the content files, providers, backup, Ask and the API. Every page was opened on 2026-12-26 in a headless browser (desktop dark, and a phone-width light sample) with the mock model: no script errors and no sideways scrolling.
+- **Tests.** 412 pass (`pytest` in `app/`). They cover the rules, tests, practice, the Workshop, the path, the capstone, the content files, providers, backup, Ask and the API. Every page was opened on 2026-12-26 in a headless browser (desktop dark, and a phone-width light sample) with the mock model: no script errors and no sideways scrolling.
 - **A fresh install.** On 2026-12-23, a clean copy of `main` was built with `docker compose up --build` and played by a script in a browser with the mock model: setup, practice, all of Foundations (then three topics) and its tests, and the first topic test of each other track. Progress was still there after a restart, and the export worked.
 - **First run with no model.** On 2026-12-26, a fresh build of the working tree on Linux (WSL with Docker Desktop) went through setup with **Skip for now** in a headless browser, and opened the home, Settings, Workshop, Range, a track and a practice page at phone width with no console errors.
 - **Cheat sheets.** The 137 sheets and their licence file match upstream commit `29994dd` byte for byte (2026-12-26).

@@ -8,7 +8,9 @@ The file is not encrypted: a key to decrypt it would have to sit next to it.
 from __future__ import annotations
 
 import json
+import logging
 import os
+import sqlite3
 import threading
 from pathlib import Path
 
@@ -18,24 +20,35 @@ SECRETS_DIR = Path(os.environ.get("SECRETS_DIR", "/secrets"))
 _ERASED_KEY = "keys_erased"
 # Every entry shares one file, and requests can save two of them at once.
 _lock = threading.Lock()
+_log = logging.getLogger("uvicorn.error")
 
 
-def _read() -> dict:
+def _read() -> dict | None:
+    """None when there is a file that makes no sense."""
     try:
         data = json.loads((SECRETS_DIR / "secrets.json").read_text(encoding="utf-8"))
-    except (FileNotFoundError, ValueError):
+    except FileNotFoundError:
         return {}
-    return data if isinstance(data, dict) else {}
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def get(name: str) -> dict:
-    return _read().get(name) or {}
+    return (_read() or {}).get(name) or {}
 
 
 def put(name: str, value: dict) -> None:
     """Replace one entry. An empty value removes it."""
     with _lock:
         data = _read()
+        if data is None:
+            # Kept for the person to look at. It may hold the only copy of another key.
+            os.replace(SECRETS_DIR / "secrets.json", SECRETS_DIR / "secrets.json.damaged")
+            data = {}
+            _log.warning("secrets.json could not be read. It was kept as secrets.json.damaged, which may hold keys. Delete it once you have what you need.")
+        if not value and name not in data:
+            return  # nothing to remove, so no folder is needed either
         data.pop(name, None)
         if value:
             data[name] = value
@@ -75,7 +88,11 @@ def move_out_of_database() -> None:
 
     # Each key is saved here before it is erased there, so a crash in between loses nothing.
     moved = [ai_settings.move_key_to_keystore(), backup.move_secret_to_keystore()]
-    # Recorded only once it worked, so a start that failed here is finished by the next one.
+    # Recorded only once it worked, so an erase that failed is finished by the next start.
     if any(moved) or not db.get_setting(_ERASED_KEY):
-        db.compact()
-        db.set_setting(_ERASED_KEY, {"done": True})
+        try:
+            db.compact()
+            db.set_setting(_ERASED_KEY, {"done": True})
+        except sqlite3.OperationalError as exc:
+            # A full disk or a busy file. The keys have moved, so the app works, and the next start tries again.
+            _log.warning("Old API keys may still be readable in progress.db (%s). The next start tries to erase them again.", exc)
