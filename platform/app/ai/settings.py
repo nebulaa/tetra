@@ -8,6 +8,7 @@ in the database, exports or backups, and the API only ever reports whether a key
 
 from __future__ import annotations
 
+import logging
 import os
 from datetime import datetime
 
@@ -93,6 +94,7 @@ PRESETS = {
 }
 
 _KEY = "ai"
+_log = logging.getLogger("uvicorn.error")
 
 
 def _env_defaults() -> dict:
@@ -129,18 +131,20 @@ def _saved() -> dict:
     return {**saved, "api_key": stored.get("api_key", "") if same else ""}
 
 
-def move_key_to_keystore() -> bool:
-    """For a database from before the keystore. True if it had a place for a key."""
+def move_key_to_keystore() -> None:
+    """For a database from before the keystore."""
     saved = db.get_setting(_KEY)
     if not saved or "api_key" not in saved:
-        return False
+        return
     if api_key := saved.pop("api_key"):
         stored = keystore.get(_KEY)
         # An old copy of the database put back must not replace a newer key for the same place.
         if (stored.get("provider"), stored.get("address")) != (saved["provider"], _address(saved["provider"], saved.get("base_url"))):
             _store_key(saved["provider"], saved.get("base_url"), api_key)
+        elif stored.get("api_key") != api_key:
+            saved["expires_at"] = ""  # that date belongs to the key that is dropped
+            _log.warning("progress.db held a different API key for %s. The one already stored is used. Enter the other in Settings if it is the right one.", saved["provider"])
     db.set_setting(_KEY, saved)
-    return True
 
 
 def load_settings() -> dict:

@@ -12,12 +12,12 @@ import logging
 import os
 import sqlite3
 import threading
+import time
 from pathlib import Path
 
 import db
 
 SECRETS_DIR = Path(os.environ.get("SECRETS_DIR", "/secrets"))
-_ERASED_KEY = "keys_erased"
 # Every entry shares one file, and requests can save two of them at once.
 _lock = threading.Lock()
 _log = logging.getLogger("uvicorn.error")
@@ -44,9 +44,10 @@ def put(name: str, value: dict) -> None:
         data = _read()
         if data is None:
             # Kept for the person to look at. It may hold the only copy of another key.
-            os.replace(SECRETS_DIR / "secrets.json", SECRETS_DIR / "secrets.json.damaged")
+            damaged = f"secrets.json.damaged-{time.time_ns()}"
+            os.replace(SECRETS_DIR / "secrets.json", SECRETS_DIR / damaged)
             data = {}
-            _log.warning("secrets.json could not be read. It was kept as secrets.json.damaged, which may hold keys. Delete it once you have what you need.")
+            _log.warning("secrets.json could not be read. It was kept as %s, which may hold keys. Delete it once you have what you need.", damaged)
         if not value and name not in data:
             return  # nothing to remove, so no folder is needed either
         data.pop(name, None)
@@ -87,12 +88,11 @@ def move_out_of_database() -> None:
     from ai import settings as ai_settings
 
     # Each key is saved here before it is erased there, so a crash in between loses nothing.
-    moved = [ai_settings.move_key_to_keystore(), backup.move_secret_to_keystore()]
-    # Recorded only once it worked, so an erase that failed is finished by the next start.
-    if any(moved) or not db.get_setting(_ERASED_KEY):
+    # The rewrite runs on every start: it takes milliseconds, and one that failed is then always made up for.
+    for step in (ai_settings.move_key_to_keystore, backup.move_secret_to_keystore, db.compact):
         try:
-            db.compact()
-            db.set_setting(_ERASED_KEY, {"done": True})
+            step()
         except sqlite3.OperationalError as exc:
-            # A full disk or a busy file. The keys have moved, so the app works, and the next start tries again.
-            _log.warning("Old API keys may still be readable in progress.db (%s). The next start tries to erase them again.", exc)
+            # A full disk or a busy file. A key that was there is saved here by now, so the app works.
+            # A keystore that cannot be written does stop the start: the next save could lose the key.
+            _log.warning("API keys may still be readable in progress.db (%s). The next start tries to erase them again.", exc)

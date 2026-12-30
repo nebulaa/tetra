@@ -117,9 +117,30 @@ def test_an_erase_that_failed_is_finished_on_the_next_start(monkeypatch):
     assert ai.load_settings()["api_key"] == "sk-old"
     monkeypatch.setattr(db, "compact", lambda: (calls.append(1), compact()))
     keystore.move_out_of_database()
-    keystore.move_out_of_database()
-    assert calls == [1], "retried once, then not again"
+    assert calls == [1]
     assert ai.load_settings()["api_key"] == "sk-old"
+
+
+def test_a_busy_database_does_not_stop_the_start_or_lose_a_key(monkeypatch):
+    db.set_setting("ai", {"provider": "google", "model": "g", "base_url": "", "api_key": "sk-old"})
+    db.set_setting("backup", {"s3": {"enabled": True, "bucket": "b", "secret_key": "s3-old"}})
+
+    def busy():
+        conn = sqlite3.connect(db.DATA_DIR / "progress.db", timeout=0)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    other = sqlite3.connect(db.DATA_DIR / "progress.db")
+    other.execute("BEGIN IMMEDIATE")
+    with monkeypatch.context() as m:
+        m.setattr(db, "_conn", busy)
+        keystore.move_out_of_database()
+    other.close()
+    assert ai.load_settings()["api_key"] == "sk-old"
+    assert backup.load_settings()["s3"]["secret_key"] == "s3-old"
+    assert b"sk-old" in _database_bytes(), "nothing could be erased yet"
+    keystore.move_out_of_database()
+    assert b"sk-old" not in _database_bytes() and b"s3-old" not in _database_bytes()
 
 
 def test_saving_two_secrets_at_once_keeps_both():
@@ -165,7 +186,8 @@ def test_a_damaged_file_is_set_aside_and_not_overwritten():
     file.write_text(file.read_text() + "}")
     assert keystore.get("ai") == {}
     keystore.put("backup", {"secret_key": "s"})
-    assert "sk-only-copy" in (keystore.SECRETS_DIR / "secrets.json.damaged").read_text()
+    (kept,) = keystore.SECRETS_DIR.glob("secrets.json.damaged-*")
+    assert "sk-only-copy" in kept.read_text()
     assert keystore.get("backup") == {"secret_key": "s"}
 
 

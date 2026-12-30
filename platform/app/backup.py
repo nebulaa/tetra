@@ -105,19 +105,19 @@ def save_settings(local: bool, keep: int, s3: dict) -> None:
             },
         )
     except BaseException:
-        keystore.put(_SETTINGS_KEY, previous)  # the old settings still stand, so their secret must too
+        if secret is not None:
+            keystore.put(_SETTINGS_KEY, previous)  # the old settings still stand, so their secret must too
         raise
 
 
-def move_secret_to_keystore() -> bool:
-    """For a database from before the keystore. True if it had a place for a secret."""
+def move_secret_to_keystore() -> None:
+    """For a database from before the keystore."""
     saved = db.get_setting(_SETTINGS_KEY) or {}
     if "secret_key" not in (saved.get("s3") or {}):
-        return False
+        return
     if secret := saved["s3"].pop("secret_key"):
         keystore.put(_SETTINGS_KEY, {"secret_key": secret})
     db.set_setting(_SETTINGS_KEY, saved)
-    return True
 
 
 def public_settings() -> dict:

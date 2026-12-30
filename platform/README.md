@@ -38,7 +38,7 @@ One model powers the tutor and scores every test. Tetra is designed for a fronti
 
 API keys are stored in a Docker volume, in a file that only root in the container can read, and sent only to the provider you chose. They are never written to the database, exports or backups. The file is not encrypted, so anyone who can run Docker on your machine can read it. `docker compose down -v` deletes the volume and the keys in it; progress is kept. Two copies of this repository on one machine share the volume, so they share keys. Deleting `progress/` or this folder does not delete the keys, so run `docker compose down -v` first if you want them gone.
 
-A key you set with `AI_API_KEY` is different: it stays where you put it, such as `platform/.env`, and it shows in the container's configuration. Settings is the safer place.
+A key you set with `AI_API_KEY` is different: it stays where you put it, such as `platform/.env`, and it shows in the container's configuration. Saving the same provider in Settings without typing a key also copies it to the volume. Settings is the safer place.
 
 Versions before this one kept the key in `progress.db`. Tetra moves it out the first time it starts. Copies of `progress.db` you made earlier still contain the key, and the S3 secret if you set one: delete them, and replace both at the provider if anyone else could have read a copy.
 
