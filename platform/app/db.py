@@ -8,7 +8,7 @@ from pathlib import Path
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 
 # Tables that make up Progress. Export and restore cover exactly these; `settings`
-# holds API keys and stays on this machine. The first four are v1 tables, kept so
+# stays on this machine. API keys are not in the database at all: see keystore.py. The first four are v1 tables, kept so
 # an old database keeps its records.
 PROGRESS_TABLES = (
     "checklist",
@@ -154,7 +154,17 @@ def get_setting(key: str) -> dict | None:
 
 def set_setting(key: str, value: dict) -> None:
     with _conn() as conn:
+        conn.execute("PRAGMA secure_delete = ON")  # overwrite the old value on disk
         conn.execute("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (key, json.dumps(value)))
+
+
+def compact() -> None:
+    """Rewrite the file without its free pages, which still hold deleted values."""
+    conn = _conn()
+    try:
+        conn.execute("VACUUM")
+    finally:
+        conn.close()
 
 
 # ── Profile ───────────────────────────────────────────────────────────────────

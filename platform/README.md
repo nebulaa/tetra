@@ -36,7 +36,11 @@ One model powers the tutor and scores every test. Tetra is designed for a fronti
 | Custom | The base URL of any server that speaks the OpenAI chat completions API (LM Studio, vLLM, llama.cpp, Groq, and others). |
 | Mock | Nothing. Scores by answer length so you can try the app offline. The scores mean nothing. |
 
-API keys are stored unencrypted in the local database and sent only to the provider you chose. They are never written to exports or backups.
+API keys are stored in a Docker volume, in a file that only root in the container can read, and sent only to the provider you chose. They are never written to the database, exports or backups. The file is not encrypted, so anyone who can run Docker on your machine can read it. `docker compose down -v` deletes the volume and the keys in it; progress is kept. Two copies of this repository on one machine share the volume, so they share keys. Deleting `progress/` or this folder does not delete the keys, so run `docker compose down -v` first if you want them gone.
+
+A key you set with `AI_API_KEY` is different: it stays where you put it, such as `platform/.env`, and it shows in the container's configuration. Saving the same provider in Settings without typing a key also copies it to the volume. Settings is the safer place.
+
+Versions before this one kept the key in `progress.db`. Tetra moves it out the first time it starts. Copies of `progress.db` you made earlier still contain the key, and the S3 secret if you set one: delete them, and replace both at the provider if anyone else could have read a copy.
 
 A provider's safety filter sometimes declines a security question. The app says so and keeps your place, so you can say it another way.
 
@@ -203,7 +207,7 @@ cd platform/app
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest
-DATA_DIR=/tmp/tetra BACKUP_DIR=/tmp/tetra-backups AI_PROVIDER=mock uvicorn main:app --port 8000
+DATA_DIR=/tmp/tetra SECRETS_DIR=/tmp/tetra-secrets BACKUP_DIR=/tmp/tetra-backups AI_PROVIDER=mock uvicorn main:app --port 8000
 
 # Frontend
 cd platform/frontend
@@ -219,6 +223,7 @@ API_BASE_URL=http://127.0.0.1:8000 npm run dev
 | `app/boss.py` | The state machine of a test (the code calls it a fight) |
 | `app/tutor.py` | Prompts for the tutor and for scoring |
 | `app/ai/` | Model providers and their settings |
+| `app/keystore.py` | Stores API keys, apart from the database |
 | `app/backup.py` | Archives, folder backup, S3 upload |
 | `app/sources/owasp-cheatsheets/` | OWASP Cheat Sheet Series, CC BY-SA 4.0, unmodified |
 | `frontend/` | Next.js interface |
