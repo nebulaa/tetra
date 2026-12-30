@@ -63,5 +63,6 @@ Do not delete `platform/progress/`. It holds the user's progress and saved setti
 
 - Run `pytest` in `platform/app` (see README, Development) before and after changes to the API.
 - Run `npm run build` in `platform/frontend` after changes to the interface.
+- There is no hosted CI. Before a merge, run `pytest` on Python 3.12 and `docker compose build` in `platform/` locally.
 - Curriculum is in `platform/content/tracks/`. The README documents the file format. `pytest` validates the whole tree.
 - Terms used in code and content are defined in `GLOSSARY.md`.
