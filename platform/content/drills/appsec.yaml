@@ -1,0 +1,932 @@
+# Order and terminal cards for Drills. The format is in platform/README.md, under Adding content.
+# Terminal cards are compared with `accept` and never run. The first accepted command is the one shown as the answer.
+
+access-control.object-level-checks:
+  order:
+    - q: A customer opens /orders/1040, which belongs to somebody else. Put what a well-built server does in order.
+      steps:
+        - Find the session that belongs to the cookie
+        - Read the customer ID from that session
+        - Ask the database for order 1040 with that customer ID
+        - Get no row back
+        - Answer 404
+      why: The owner is part of the query, so the code never holds somebody else's order. The customer ID comes from the session and never from the request.
+    - q: You have accounts A and B. You are testing whether B can change A's booking. Put the test in order.
+      steps:
+        - As A, create a booking
+        - As A, move the booking to Tuesday and keep a copy of the request
+        - Replay the copy with B's session and Friday as the new day
+        - As A, look at which day the booking has now
+      why: The last look matters because an error message does not prove that nothing happened. If the booking is on Friday, the check is missing.
+  terminal:
+    - q: 'Booking 1041 is not Bob''s. Request https://api.acme.example/bookings/1041 with the header "Cookie: sid=bob" and show the response headers.'
+      accept:
+        - 'curl -i -H "Cookie: sid=bob" https://api.acme.example/bookings/1041'
+        - 'curl -i -b sid=bob https://api.acme.example/bookings/1041'
+        - 'curl -i https://api.acme.example/bookings/1041 -b sid=bob'
+        - 'curl -i --cookie sid=bob https://api.acme.example/bookings/1041'
+        - 'curl -i https://api.acme.example/bookings/1041 --cookie sid=bob'
+      extra: ["-s", "-S", "-v", "-X GET"]
+      hint: "curl with one option to include response headers and a capital letter to send a header. Quote the header."
+      output: |
+        HTTP/2 200
+        content-type: application/json
+
+        {"id":1041,"patient":"Ana","at":"2026-11-03T09:00"}
+      why: "Bob is signed in, and that is all the server checked. A 200 with someone else's booking is a missing ownership check. It should be 404 or 403."
+    - q: 'With grep, search every file under app for the text "WHERE id = ?" and show line numbers.'
+      accept: ['grep -rn "WHERE id = ?" app', 'grep -Rn "WHERE id = ?" app']
+      extra: ["-i", "-E", "-F", "-H", "-I", "-s"]
+      hint: "One option goes into folders and one shows line numbers. Quote the text, because it has spaces."
+      output: |
+        app/bookings.py:12:    row = db.one("SELECT * FROM bookings WHERE id = ? AND clinic_id = ?", id, user.clinic_id)
+        app/bookings.py:19:    db.run("DELETE FROM bookings WHERE id = ?", id)
+      why: "Next to each other, the odd one stands out. Line 12 checks the clinic, and line 19 deletes any clinic's booking."
+
+access-control.roles-and-functions:
+  order:
+    - q: A member makes themselves administrator through a profile form. Put the attack in order.
+      steps:
+        - The member reads their own profile response and notices a field called role
+        - 'The member sends a profile update with "role": "admin" added'
+        - The server copies every field it received into the user record
+        - The member opens the staff page, and the role check lets them in
+      why: This is mass assignment. A list of fields that a person may change stops it at the third step.
+    - q: An administrator who lost the role keeps its power for a while. Put what happens in order.
+      steps:
+        - Sam signs in, and the role admin is written into a token
+        - Sam's admin role is removed in the database
+        - Sam calls an admin endpoint, and the server believes the role in the token
+        - The token expires
+        - Sam asks for a new token and gets one without the role
+      why: A role inside a token is a copy. For sensitive actions look up the present role, or keep tokens short.
+  terminal:
+    - q: 'Bob is an ordinary member. Send a DELETE request to https://api.acme.example/users/7 with the header "Cookie: sid=bob" and show the response headers.'
+      accept:
+        - 'curl -i -X DELETE -H "Cookie: sid=bob" https://api.acme.example/users/7'
+        - 'curl -i -X DELETE -b sid=bob https://api.acme.example/users/7'
+        - 'curl -i -X DELETE https://api.acme.example/users/7 -b sid=bob'
+        - 'curl -i -X DELETE --cookie sid=bob https://api.acme.example/users/7'
+        - 'curl -i -X DELETE https://api.acme.example/users/7 --cookie sid=bob'
+      extra: ["-s", "-S", "-v"]
+      hint: "Three options: include response headers, choose the method with a capital X, and send a header with a capital H."
+      output: |
+        HTTP/2 403
+        content-type: application/json
+
+        {"error":"not allowed"}
+      why: "-X sends a method the page never offers to Bob. 403 shows that the server checks the role and does not only hide the button."
+    - q: me.json holds one user object that an endpoint returned. With jq, list the names of its fields.
+      accept: ["jq keys me.json", "jq 'keys[]' me.json", "jq keys_unsorted me.json", "jq 'keys_unsorted[]' me.json", "jq '. | keys' me.json", "jq '.|keys' me.json", "jq 'to_entries[].key' me.json"]
+      extra: ["-r", "-c"]
+      hint: "jq has a filter for exactly this. It is the word for what opens a lock, in the plural."
+      output: |
+        [
+          "email",
+          "internal_notes",
+          "name",
+          "password_hash",
+          "role"
+        ]
+      why: "The page shows a name and an email address. The answer also carries a password hash and internal notes, so the endpoint returns too much."
+
+access-control.tenant-isolation:
+  order:
+    - q: One clinic sees another clinic's report, with no attacker anywhere. Put what happens in order.
+      steps:
+        - Clinic A asks for the May report, and the cache is empty
+        - The application builds the report from clinic A's visits
+        - The application stores it under the key report:2026-05
+        - Clinic B asks for the May report
+        - The application finds that key and returns the stored report
+      why: The key names the month and not the clinic. Build the tenant into every cache key, in one helper.
+    - q: Row-level security is on, and a reused database connection still leaks rows. Put what happens in order.
+      steps:
+        - A request from clinic A takes a connection from the pool
+        - The application sets clinic A for the whole session of that connection
+        - The connection goes back to the pool with the setting still in place
+        - A request from clinic B gets the same connection, and its code forgets to set a clinic
+        - The database applies its rule and returns clinic A's rows
+      why: The rule worked, with the wrong clinic. SET LOCAL ends with the transaction, so the next request would find nothing set and fail.
+  terminal:
+    - q: With grep, list the files under migrations that do not contain ENABLE ROW LEVEL SECURITY.
+      accept:
+        - 'grep -rL "ENABLE ROW LEVEL SECURITY" migrations'
+        - 'grep -RL "ENABLE ROW LEVEL SECURITY" migrations'
+        - 'grep -r --files-without-match "ENABLE ROW LEVEL SECURITY" migrations'
+        - 'grep -R --files-without-match "ENABLE ROW LEVEL SECURITY" migrations'
+        - 'grep -L "ENABLE ROW LEVEL SECURITY" migrations/*'
+        - 'grep -L "ENABLE ROW LEVEL SECURITY" migrations/*.sql'
+      extra: ["-i", "-F", "-E", "-s", "-I"]
+      hint: "Small l lists files with a match. The capital letter lists files without one. You also need the option to go into folders."
+      output: |
+        migrations/0007_visits.sql
+        migrations/0012_exports.sql
+      why: "-L finds what is missing. If these files create tables, the database has no second lock on them."
+    - q: The function across_all_tenants skips the tenant filter. With grep, find every use under src, with line numbers.
+      accept: ["grep -rn across_all_tenants src", "grep -Rn across_all_tenants src"]
+      extra: ["-i", "-w", "-F", "-E", "-H", "-I", "-s"]
+      hint: "grep with one option to go into folders and one for line numbers."
+      output: |
+        src/billing/nightly.py:31:    with across_all_tenants() as db:
+        src/reports/service.py:58:    with across_all_tenants() as db:
+      why: "An alarming name makes the exceptions easy to find. A nightly billing job may need it. A report that a clinic opens should not."
+
+authentication.passwords-and-mfa:
+  order:
+    - q: A phishing page gets past a code from an app. Put the attack in order.
+      steps:
+        - The victim types name and password into the fake page
+        - The fake page sends them to the real site
+        - The real site asks for the code
+        - The fake page asks the victim for the code
+        - The victim types the code into the fake page
+        - The fake page sends the code to the real site and receives a session
+      why: The code is right and reaches the real site in time, so nothing looks wrong. A passkey stops this at the start, because it does not work on the fake name.
+    - q: Someone signs in with a passkey. Put what happens in order.
+      steps:
+        - The site sends a fresh random challenge
+        - The browser looks for a passkey that belongs to this site's name
+        - The user unlocks the passkey with a fingerprint
+        - The device signs the challenge with the private key
+        - The site checks the signature with the stored public key
+      why: On a look-alike site the second step finds nothing, however well the person was fooled. The site stores no secret worth stealing.
+  terminal:
+    - q: Lists of leaked passwords are often looked up by SHA-1. Print hunter2 without a newline and compute its SHA-1.
+      accept:
+        - "echo -n hunter2 | sha1sum"
+        - "printf hunter2 | sha1sum"
+        - "printf %s hunter2 | sha1sum"
+        - "echo -n hunter2 | shasum"
+        - "printf hunter2 | shasum"
+        - "printf %s hunter2 | shasum"
+        - "echo -n hunter2 | shasum -a 1"
+        - "printf hunter2 | shasum -a 1"
+        - "printf %s hunter2 | shasum -a 1"
+        - "echo -n hunter2 | openssl sha1"
+        - "printf hunter2 | openssl sha1"
+        - "printf %s hunter2 | openssl sha1"
+        - "echo -n hunter2 | openssl dgst -sha1"
+        - "printf hunter2 | openssl dgst -sha1"
+        - "printf %s hunter2 | openssl dgst -sha1"
+      hint: "echo needs an option to leave out the newline. The second command is the name of the hash followed by sum."
+      output: |
+        f3bbbd66a63d4bf1747940578ec3d0103530e21d  -
+      why: "Leak services take only the start of this hash, so they never see the password. SHA-1 is fine for the lookup and far too fast for storing passwords."
+    - q: hashes.txt has one password hash on each line. Show the lines that do not contain argon2id.
+      accept: ["grep -v argon2id hashes.txt"]
+      extra: ["-n", "-i", "-F", "-E", "-w"]
+      hint: "grep shows lines that match. One letter turns that round."
+      output: |
+        user=112 5f4dcc3b5aa765d61d8327deb882cf99
+        user=340 5f4dcc3b5aa765d61d8327deb882cf99
+      why: "-v shows what does not match. These two are old fast hashes, and they are equal, so there is no salt and both people have the same password."
+
+authentication.sessions-and-cookies:
+  order:
+    - q: An attacker uses session fixation. Put the attack in order.
+      steps:
+        - The attacker visits the site and receives a session value
+        - The attacker plants that value in the victim's browser
+        - The victim signs in, and the site keeps the value
+        - The attacker sends the value and is treated as the victim
+      why: The attacker never needs to steal anything, because they chose the value. A new session value at login ends it.
+    - q: Signing out does not stop a thief. Put what happens in order.
+      steps:
+        - The victim signs in and the browser stores the session cookie
+        - Malware copies the cookie
+        - The victim signs out, and the server only tells the browser to delete the cookie
+        - The thief sends the copy
+        - The server finds the session in its store and answers
+      why: Clearing the cookie makes one browser forget it. Logout has to delete the session on the server.
+  terminal:
+    - q: Request only the response headers of https://app.acme.example/login, to see how the session cookie is set.
+      accept:
+        - "curl -I https://app.acme.example/login"
+        - "curl -s -D - -o /dev/null https://app.acme.example/login"
+      extra: ["-s", "-S", "-L"]
+      hint: "curl with a capital letter that asks for the head of the page only."
+      output: |
+        HTTP/2 200
+        content-type: text/html; charset=utf-8
+        set-cookie: sid=k3Jx81; Secure; SameSite=Lax; Path=/
+      why: "-I asks for headers without the page. HttpOnly is missing here, so any script on the page can read the session cookie."
+    - q: With grep, find every use of localStorage under src, with line numbers.
+      accept: ["grep -rn localStorage src", "grep -Rn localStorage src"]
+      extra: ["-i", "-w", "-F", "-E", "-H", "-I", "-s"]
+      hint: "grep with one option to go into folders and one for line numbers."
+      output: |
+        src/theme.js:4:  localStorage.setItem('theme', name)
+        src/auth.js:22:  localStorage.setItem('token', reply.token)
+      why: "Every script on the page can read localStorage. A theme may live there. A session token should be in an HttpOnly cookie."
+
+authentication.account-recovery:
+  order:
+    - q: A genuine reset mail leads to an attacker's site. Put the attack in order.
+      steps:
+        - The attacker asks for a reset for the victim, with their own site in the Host header
+        - The application builds the reset link from that header
+        - The company's mail server sends the mail to the victim
+        - The victim clicks the link, and the token reaches the attacker's site
+        - The attacker uses the token on the real site
+      why: Everything the victim sees is genuine except the address in the link. Build links from a fixed address in your settings.
+    - q: Put a safe password reset in order, from the token to the new password.
+      steps:
+        - The server makes a long random token
+        - The server stores a hash of the token and its expiry
+        - The user opens the mailed link and enters a new password
+        - The server hashes the token from the link and finds a row that has not expired
+        - The server sets the password and deletes the row in one step
+      why: Only the hash is stored, so someone who reads the table cannot use it. Deleting the row together with the change means the link works once.
+  terminal:
+    - q: With openssl, print 32 random bytes as hex, to use as a reset token.
+      accept: ["openssl rand -hex 32"]
+      hint: "openssl has a command for random bytes, shortened to four letters. One option asks for hex, and the number of bytes comes last."
+      output: |
+        4b1f0c9e7a52d8836e10fb27c95ad4410f8e63b2d7a91c05e84f3269ab70cd1e
+      why: "32 bytes from a generator made for secrets cannot be guessed. A six-digit code has only a million values."
+    - q: 'Send email=sam@acme.example as form data to https://app.acme.example/forgot, with the header "Host: wrong".'
+      accept:
+        - 'curl -H "Host: wrong" -d email=sam@acme.example https://app.acme.example/forgot'
+      extra: ["-i", "-s", "-S", "-v", "-X POST"]
+      hint: "curl with a capital letter to send a header and a small letter to send data."
+      output: |
+        {"error":"unknown host"}
+      why: "The caller writes the Host header. Refusing an unknown one is right. If the request is accepted, read the mail and see where its link points."
+
+injection.sql-injection:
+  order:
+    - q: An attacker reads a users table through a search box. Put the attack in order.
+      steps:
+        - A single quotation mark in the search box causes a database error
+        - UNION SELECT with more and more columns works once the number fits
+        - The same UNION SELECT lists the names of all tables
+        - A UNION SELECT on the table called users shows its rows
+      why: Each answer makes the next question possible. A parameter stops it at the first step, because the quotation mark stays part of the value.
+    - q: "Someone enters ' OR '1'='1 as a name, and the query uses a parameter. Put what happens in order."
+      steps:
+        - The application sends the query with a placeholder, and the value separately
+        - The database works out what the query means
+        - The database puts the value in the place of the placeholder
+        - The database looks for a user with exactly that odd name
+        - No row comes back
+      why: The meaning is fixed before the value takes part, so the value cannot change it.
+  terminal:
+    - q: 'With grep, find the text f"SELECT in every file under app, with line numbers.'
+      accept: ['grep -rn ''f"SELECT'' app', 'grep -Rn ''f"SELECT'' app']
+      extra: ["-i", "-F", "-E", "-H", "-I", "-s"]
+      hint: "Put the text in single quotation marks, because it contains a double one. One option goes into folders and one shows line numbers."
+      output: |
+        app/reports.py:14:    return db.all(f"SELECT * FROM visits ORDER BY {column}")
+        app/search.py:9:    return db.all(f"SELECT * FROM patients WHERE name = '{name}'")
+      why: "Each hit is a query built from a string. For line 14, check that column comes from a fixed list. Line 9 needs a parameter."
+    - q: An encoded single quotation mark is %27. Request https://app.acme.example/search?q=%27 and show the response headers.
+      accept: ['curl -i "https://app.acme.example/search?q=%27"']
+      extra: ["-s", "-S", "-L", "-v", "-X GET"]
+      hint: "curl with the option that includes response headers. Quote the address, because ? means something to the shell."
+      output: |
+        HTTP/2 500
+        content-type: text/plain
+
+        ERROR: unterminated quoted string at or near "'"
+      why: "One quotation mark broke the query, so the text reached the database as SQL. The page also shows the error, which helps an attacker further."
+
+injection.commands-and-templates:
+  order:
+    - q: "Someone uploads a file named cat.jpg; id and the server runs a second command. Put what happens in order."
+      steps:
+        - The application joins convert and the file name into one string
+        - The application hands the string to a shell
+        - The shell reads the semicolon as the end of a command
+        - The shell runs convert
+        - The shell runs id
+      why: The semicolon only means something to a shell. A list of arguments without a shell keeps it as part of an odd file name.
+    - q: Customers may write their own email text, and one takes over the server. Put the attack in order.
+      steps:
+        - "The customer saves {{ 7*7 }} as their email text"
+        - The server builds a template from the saved text
+        - The template engine calculates, and the email shows 49
+        - The customer saves an expression that reads the server's settings
+      why: The 49 proves that the engine runs what the customer writes. Keep the template fixed and let customers fill in values only.
+  terminal:
+    - q: With grep, find the text shell=True in every file under the current folder, with line numbers.
+      accept: ["grep -rn shell=True .", "grep -rn shell=True", "grep -Rn shell=True .", "grep -Rn shell=True"]
+      extra: ["-i", "-w", "-F", "-E", "-H", "-I", "-s"]
+      hint: "grep with one option to go into folders and one for line numbers."
+      output: |
+        ./documents/tasks.py:19:    run(f"tar czf '/exports/{title}.tgz' {folder}", shell=True)
+      why: "shell=True hands the line to a shell. Here a title written by a user is inside it, and the quotation marks do not help."
+    - q: An upload was saved in the current folder under the name -v. Delete that file.
+      accept: ["rm -- -v", "rm ./-v"]
+      extra: ["-f", "-i"]
+      hint: "rm would read -v as an option. Two dashes on their own mean that no more options follow."
+      why: "Without -- the name is read as an option and the file stays. The same trick with a dangerous option is argument injection."
+
+injection.ssrf-and-unsafe-parsing:
+  order:
+    - q: An import from a web address ends in stolen cloud credentials. Put the attack in order.
+      steps:
+        - The attacker enters an address on 169.254.169.254 as their profile picture
+        - The server fetches it from inside the cloud network
+        - The metadata service answers with the credentials of the server's role
+        - The application shows the answer to the attacker
+        - The attacker calls the cloud's API with the credentials
+      why: The attacker borrows the server's place in the network. IMDSv2 breaks the chain at the third step, because a simple fetch gets no credentials.
+    - q: The name in an address changes its mind, which is called DNS rebinding. Put what happens in order.
+      steps:
+        - The server looks up the attacker's name and gets a public address
+        - The check passes
+        - The attacker changes the name to point to 10.0.3.7
+        - The server looks the name up again in order to connect
+        - The server connects to the internal address
+      why: The check and the connection used two different answers. Look up once, and connect to the address you checked.
+  terminal:
+    - q: You are on your own EC2 server, which should require IMDSv2. Request http://169.254.169.254/latest/meta-data/ without a token and show the response headers.
+      accept:
+        - "curl -i http://169.254.169.254/latest/meta-data/"
+        - "curl -i http://169.254.169.254/latest/meta-data"
+      extra: ["-s", "-S", "-v", "-m", "-X GET"]
+      hint: "curl with the option that includes response headers, and the address."
+      output: |
+        HTTP/1.1 401 Unauthorized
+        Content-Length: 0
+      why: "401 means that a simple fetch gets nothing, which is all most SSRF flaws can do. A 200 would mean that IMDSv1 is still on."
+    - q: Someone uploaded import.zip. List the names inside without unpacking it.
+      accept:
+        - "unzip -l import.zip"
+        - "unzip -v import.zip"
+        - "unzip -Z import.zip"
+        - "unzip -Z1 import.zip"
+        - "unzip -Z -1 import.zip"
+        - "zipinfo import.zip"
+        - "zipinfo -1 import.zip"
+        - "python3 -m zipfile -l import.zip"
+      hint: "The program that unpacks ZIP files has an option to list instead."
+      output: |
+        Archive:  import.zip
+          Length      Date    Time    Name
+        ---------  ---------- -----   ----
+              812  2026-11-02 10:14   patients.csv
+             1204  2026-11-02 10:14   ../../app/settings.py
+        ---------                     -------
+             2016                     2 files
+      why: "The author of an archive chooses the names in it. The one with ../ would be written outside the folder by code that joins paths without checking."
+
+browser.cross-site-scripting:
+  order:
+    - q: A stored script creates a new administrator. Put the attack in order.
+      steps:
+        - The attacker writes a review that contains a script
+        - The server saves the review as it is
+        - An administrator opens the page with the reviews
+        - The administrator's browser runs the script as part of the page
+        - The script asks the API to add a user, in the administrator's session
+      why: The script runs in the reader's browser, as the reader. Encoding the review when it is shown stops it.
+    - q: A DOM-based script never shows up in the server's logs. Put what happens in order.
+      steps:
+        - The victim opens a link that has code after the #
+        - The browser requests the page and leaves out the part after the #
+        - A script on the page reads the part after the # from the address
+        - The script writes it into the page with innerHTML
+        - The browser runs the attacker's code
+      why: The server never receives the part after the #. The flaw is in the page's own script, and textContent would fix it.
+  terminal:
+    - q: With grep, find every use of dangerouslySetInnerHTML under src, with line numbers.
+      accept: ["grep -rn dangerouslySetInnerHTML src", "grep -Rn dangerouslySetInnerHTML src"]
+      extra: ["-i", "-w", "-F", "-E", "-H", "-I", "-s"]
+      hint: "grep with one option to go into folders and one for line numbers."
+      output: |
+        src/ClinicPage.jsx:17:  <section dangerouslySetInnerHTML={{ __html: clinic.description }} />
+      why: "React encodes text by itself, except here. The clinic's description is shown as raw HTML, so it has to be cleaned with a library."
+    - q: "%3Cb%3E is an encoded <b>. Request https://app.acme.example/search?q=%3Cb%3Etest and show the page source."
+      accept: ['curl "https://app.acme.example/search?q=%3Cb%3Etest"']
+      extra: ["-s", "-S", "-i", "-L", "-v", "-X GET"]
+      hint: "Plain curl prints the source. Quote the address, because ? means something to the shell."
+      output: |
+        <h1>Search</h1>
+        <p>No results for &lt;b&gt;test</p>
+      why: "The bracket came back as &lt;, so the browser shows it and starts no tag. If <b> came back as it is, a script could too."
+
+browser.csrf-and-cors:
+  order:
+    - q: A page with cat pictures moves money at a bank that has no protection. Put the attack in order.
+      steps:
+        - The victim signs in at the bank and gets a session cookie
+        - The victim opens the page with cat pictures
+        - The page submits a hidden form to the bank
+        - The browser adds the bank's cookie to the request
+        - The bank finds a valid session and makes the transfer
+      why: The attacker never sees the cookie or the answer. Sending is enough. A token or a check of Sec-Fetch-Site makes the bank refuse.
+    - q: A page on app.acme.example changes a booking at api.acme.example with JSON. Put the requests in order.
+      steps:
+        - The page's script calls fetch
+        - The browser sends an OPTIONS request to the API
+        - The API answers that this origin may send this kind of request
+        - The browser sends the real request
+        - The API answers and names the allowed origin again
+        - The browser gives the answer to the script
+      why: The browser asks beforehand because JSON is not a simple request. That is the preflight. A plain form post would be sent straight away.
+  terminal:
+    - q: 'Request https://api.acme.example/me with the header "Origin: null" and show the response headers.'
+      accept:
+        - 'curl -i -H "Origin: null" https://api.acme.example/me'
+        - 'curl -I -H "Origin: null" https://api.acme.example/me'
+      extra: ["-s", "-S", "-v", "-X GET"]
+      hint: "curl with one option to include response headers and a capital letter to send a header. Quote the header."
+      output: |
+        HTTP/2 401
+        access-control-allow-origin: null
+        access-control-allow-credentials: true
+      why: "The API allows the origin null, with cookies. Any site can produce that origin with a sandboxed frame, so any site could read a signed-in user's data."
+    - q: 'Send a POST request to https://api.acme.example/bookings with the header "Sec-Fetch-Site: cross-site" and show the response headers.'
+      accept:
+        - 'curl -i -X POST -H "Sec-Fetch-Site: cross-site" https://api.acme.example/bookings'
+        - 'curl -i -d "" -H "Sec-Fetch-Site: cross-site" https://api.acme.example/bookings'
+      extra: ["-s", "-S", "-v", "-X POST"]
+      hint: "Three options: include response headers, choose the method with a capital X, and send a header with a capital H."
+      output: |
+        HTTP/2 403
+        content-type: text/plain
+
+        Forbidden
+      why: "A browser sends this header when another site started the request, and pages cannot fake it. 403 is what a forged request should get."
+
+browser.csp-and-headers:
+  order:
+    - q: A strict policy stops an injected script. Put what happens in order, for one response.
+      steps:
+        - The server makes a new random nonce
+        - The server puts the nonce into the policy header and its own script tags
+        - The browser reads the policy from the header
+        - The browser meets an injected script tag without the nonce
+        - The browser refuses to run it
+      why: The attacker wrote the tag before this nonce existed and cannot know it. A nonce that stays the same could be copied.
+    - q: You bring a strict policy to an old application without breaking it. Put the work in order.
+      steps:
+        - Send the policy in report-only mode
+        - Read what it would have blocked
+        - Move the inline scripts from those reports into files
+        - Enforce the policy
+      why: Report-only blocks nothing and shows what would break. Enforcing before the repairs would break the pages.
+  terminal:
+    - q: Fetch only the headers of https://app.acme.example/login, silently, and pipe them into grep to show the content-security-policy line.
+      accept:
+        - "curl -sI https://app.acme.example/login | grep -i content-security-policy"
+        - "curl -I https://app.acme.example/login | grep content-security-policy"
+      extra: ["-s", "-S", "-L", "-i", "-F", "-E"]
+      hint: "curl has a small letter for silent and a capital one for headers only. Upper and lower case do not matter in header names, so tell grep to ignore it."
+      output: |
+        content-security-policy: script-src 'self' 'unsafe-inline' https:; frame-ancestors *
+      why: "'unsafe-inline' runs any injected script, and frame-ancestors * lets every site frame the login page. This policy protects very little."
+    - q: Make the value for an integrity attribute. Compute the binary SHA-384 of chat.js with openssl and pipe it into a Base64 encoder.
+      accept:
+        - "openssl dgst -sha384 -binary chat.js | openssl base64 -A"
+        - "openssl dgst -sha384 -binary chat.js | openssl base64"
+        - "openssl dgst -sha384 -binary chat.js | openssl enc -base64 -A"
+        - "openssl dgst -sha384 -binary chat.js | openssl enc -base64"
+        - "openssl dgst -sha384 -binary chat.js | base64"
+        - "openssl sha384 -binary chat.js | openssl base64 -A"
+        - "openssl sha384 -binary chat.js | openssl base64"
+        - "openssl sha384 -binary chat.js | base64"
+        - "cat chat.js | openssl dgst -sha384 -binary | openssl base64 -A"
+        - "cat chat.js | openssl dgst -sha384 -binary | openssl base64"
+        - "cat chat.js | openssl dgst -sha384 -binary | base64"
+      extra: ["-w 0"]
+      hint: "The openssl command for hashes is dgst. It takes -sha384 and -binary. The encoder can be openssl base64 or base64."
+      output: |
+        Vak0Zcr3bxd8tq03epnMvktUZupI6KlqYOa+TS7L9/HvJHvuB6S2m74oday+ttbz
+      why: "Put sha384- in front and it goes into the script tag. If the vendor's file changes by one byte, the browser refuses it."
+
+apis.oauth-and-oidc:
+  order:
+    - q: PKCE protects a sign-in. Put the steps in order.
+      steps:
+        - The application makes a random secret and keeps it
+        - The browser goes to the provider and carries a hash of the secret
+        - The user signs in and approves
+        - The browser returns to the application with a code
+        - The application sends the code and the secret to the provider
+        - The provider hashes the secret, compares it with the earlier hash and returns tokens
+      why: Only the code and the hash pass through the browser. A thief who has both still lacks the secret.
+    - q: Your application signs in anyone who holds a valid access token. Put the attack in order.
+      steps:
+        - The victim connects a quiz app to their account at the provider
+        - The quiz app receives an access token for the victim
+        - The owner of the quiz app sends that token to your application
+        - Your application asks the provider whose token it is
+        - The provider names the victim, and your application starts a session
+      why: The token is genuine and was meant for the quiz app. An ID token names its audience, so you can refuse one that is not for you.
+  terminal:
+    - q: With grep, find the text response_type=token in every file under src, with line numbers.
+      accept: ["grep -rn response_type=token src", "grep -Rn response_type=token src"]
+      extra: ["-i", "-w", "-F", "-E", "-H", "-I", "-s"]
+      hint: "grep with one option to go into folders and one for line numbers."
+      output: |
+        src/login.js:8:  location = `${ISSUER}/authorize?response_type=token&client_id=${ID}`
+      why: "This asks for the implicit flow, which puts the access token into the address. Use the code flow with PKCE."
+    - q: openid.json is a provider's discovery document. With jq, print its field code_challenge_methods_supported.
+      accept:
+        - "jq .code_challenge_methods_supported openid.json"
+        - "jq '.code_challenge_methods_supported[]' openid.json"
+      extra: ["-r", "-c"]
+      hint: "In jq, a field is a dot followed by its name."
+      output: |
+        [
+          "S256"
+        ]
+      why: "S256 means that the provider supports PKCE with a hashed secret. If the field is missing, ask before you rely on it."
+
+apis.jwt-pitfalls:
+  order:
+    - q: A server lets the token choose the algorithm. Put the RS256 and HS256 confusion attack in order.
+      steps:
+        - The attacker downloads the server's public key
+        - The attacker writes a token with the role admin and HS256 in its header
+        - The attacker signs the token, using the public key as the shared secret
+        - The server reads HS256 from the header
+        - The server checks the signature with its public key, and it matches
+      why: The attacker chose how the token is checked. A fixed list of algorithms in your code refuses HS256.
+    - q: You replace a signing key as routine, and no user should be signed out. Put the work in order.
+      steps:
+        - Publish the new public key next to the old one
+        - Wait until every service has fetched it
+        - Sign new tokens with the new private key
+        - Wait until the last token signed with the old key has expired
+        - Remove the old public key
+      why: Services must know a key before they meet it, and must keep the old one while its tokens are in use. After a leak you would drop the old key at once.
+  terminal:
+    - q: token.txt holds one JWT. Cut out its second part, between the dots, and decode it from Base64.
+      accept:
+        - "cut -d. -f2 token.txt | base64 -d"
+        - "cut -d. -f2 token.txt | base64 -D"
+        - "cut -d. -f2 < token.txt | base64 -d"
+        - "cut -d. -f2 token.txt | openssl base64 -d -A"
+        - "cut -d. -f2 token.txt | openssl base64 -d"
+        - "awk -F. '{print $2}' token.txt | base64 -d"
+      extra: ["-i"]
+      hint: "cut takes a delimiter with -d and a field number with -f. Then pipe into the decoder."
+      output: |
+        {"sub":"user_17","tier":"silver","credit":"low"}
+      why: "No key was needed, so the holder of the token can read their own credit rating. A signature prevents changes and hides nothing."
+    - q: A token has the claim exp 1767225600, in seconds since 1970. Turn that number into a readable date.
+      accept:
+        - "date -d @1767225600"
+        - "date --date=@1767225600"
+        - "date --date @1767225600"
+        - "date -ud @1767225600"
+        - "date -r 1767225600"
+        - "date -ur 1767225600"
+      extra: ["-u", "--utc"]
+      hint: "The command is the word for the day of the year. On Linux it takes -d, and @ in front of the number."
+      output: |
+        Thu Jan  1 00:00:00 UTC 2026
+      why: "exp is the only thing that ends a token nobody looks up. Compare it with the time of issue. Minutes are good and months are a finding."
+
+apis.rate-limits-and-abuse:
+  order:
+    - q: Each login code allows five tries, and nothing else is limited. Put the attack in order.
+      steps:
+        - The attacker signs in with a leaked password
+        - The site sends a six-digit code to the owner's phone
+        - The attacker makes five wrong guesses, and the code is cancelled
+        - The attacker asks for a new code, and the count starts again at zero
+        - After many rounds, one guess is right
+      why: The limit belongs to the code, and new codes are free. Count tries for the account over time as well.
+    - q: A limit counts by the address in the X-Forwarded-For header. Put how a caller gets round it in order.
+      steps:
+        - The caller reaches the limit and gets 429
+        - The caller puts an invented address into X-Forwarded-For
+        - The server reads the address from the header
+        - The server finds no earlier requests for that address
+        - The server answers the request
+      why: The caller writes the header, so every request can have a new address. Trust it only when your own proxy sets it.
+  terminal:
+    - q: Request https://api.acme.example/clinics?size=1000000 and show the response headers.
+      accept: ['curl -i "https://api.acme.example/clinics?size=1000000"']
+      extra: ["-s", "-S", "-L", "-v", "-X GET"]
+      hint: "curl with the option that includes response headers. Quote the address, because ? means something to the shell."
+      output: |
+        HTTP/2 400
+        content-type: application/json
+
+        {"error":"size must be at most 100"}
+      why: "One request can be enough to hurt a database. A highest value for the page size stops it, and a limit on the number of requests would not."
+    - q: Each line of access.log starts with an address and a space. Cut out the addresses and count the lines for each, highest count at the top.
+      accept:
+        - "cut -d' ' -f1 access.log | sort | uniq -c | sort -rn"
+        - "cut -d' ' -f1 access.log | sort | uniq -c | sort -rn | head"
+        - "cut -d' ' -f1 < access.log | sort | uniq -c | sort -rn"
+        - "awk '{print $1}' access.log | sort | uniq -c | sort -rn"
+        - "awk '{print $1}' access.log | sort | uniq -c | sort -rn | head"
+      extra: ["-n"]
+      hint: "Four commands: cut, sort, uniq with a count, and sort again by number in reverse."
+      output: |
+           4120 203.0.113.7
+            388 198.51.100.24
+             41 198.51.100.9
+      why: "uniq only counts neighbours, so the first sort is needed. One loud address stands out here. An attack from thousands of addresses would not, so count by account too."
+
+data-protection.cryptography-in-practice:
+  order:
+    - q: A file is stored with envelope encryption and read again later. Put the steps in order.
+      steps:
+        - The key service returns a new data key, once in plain form and once encrypted
+        - The application encrypts the file with the plain data key
+        - The application forgets the plain data key and keeps the encrypted one with the file
+        - The key service decrypts the stored data key
+        - The application decrypts the file
+      why: The plain data key is never stored. Whoever steals the file also needs permission to use the key service.
+    - q: An attacker changes a message protected with AES-GCM. Put what happens in order.
+      steps:
+        - The sender picks a new nonce
+        - The sender encrypts the message and gets a ciphertext and a tag
+        - The attacker changes one bit of the ciphertext on the way
+        - The receiver computes the tag again, and it does not match
+        - The receiver refuses the message
+      why: Authenticated encryption notices changes. Without the tag, the receiver would decrypt an altered message and believe it.
+  terminal:
+    - q: With grep, find the text verify=False in every file under the current folder, with line numbers.
+      accept: ["grep -rn verify=False .", "grep -rn verify=False", "grep -Rn verify=False .", "grep -Rn verify=False"]
+      extra: ["-i", "-w", "-F", "-E", "-H", "-I", "-s"]
+      hint: "grep with one option to go into folders and one for line numbers."
+      output: |
+        ./billing/client.py:27:    reply = requests.post(URL, json=body, verify=False)
+      why: "This turns off the certificate check. The connection is still encrypted, possibly to an attacker in the middle."
+    - q: With openssl, print the date on which the certificate in cert.pem ends, and not the certificate itself.
+      accept:
+        - "openssl x509 -in cert.pem -noout -enddate"
+        - "openssl x509 -in cert.pem -noout -dates"
+        - "openssl x509 -noout -enddate < cert.pem"
+        - "openssl x509 -noout -dates < cert.pem"
+      hint: "The openssl command for certificates is x509. It takes -in with the file, -noout to leave out the certificate, and -enddate."
+      output: |
+        notAfter=Jan  8 20:17:56 2027 GMT
+      why: "Expired certificates are when people turn checks off for now. Knowing the date and renewing automatically avoids that."
+
+data-protection.secrets-in-code:
+  order:
+    - q: A key is deleted from the code and stolen anyway. Put what happens in order.
+      steps:
+        - A developer commits a key and pushes to a public repository
+        - The developer deletes the line in a new commit and pushes again
+        - A stranger clones the repository, and the newest version has no key
+        - The stranger finds the key in an older commit
+        - The stranger signs in with the key
+      why: Git keeps every version. Only replacing the key would have made the last step fail.
+    - q: A build uploads a file to a cloud account without any stored key. Put the steps in order.
+      steps:
+        - The build system gives this run a signed identity token
+        - The run shows the token to the cloud account
+        - The cloud checks the signature and which repository and branch it names
+        - The cloud returns credentials that last for minutes
+        - The run uploads the file
+      why: Nothing is stored that could be stolen and used later. The check of repository and branch decides who gets in, so keep it narrow.
+  terminal:
+    - q: With git log, find the commits in which the text AKIAIOSFODNN7EXAMPLE was added or removed.
+      accept: ["git log -S AKIAIOSFODNN7EXAMPLE", "git log -G AKIAIOSFODNN7EXAMPLE"]
+      extra: ["--all", "-p", "--oneline", "--stat", "--name-only", "--name-status", "--reverse", "--source"]
+      hint: "git log has a capital letter that searches the changes for a string. It is the one that begins the word secret."
+      output: |
+        commit 7c1e0b2
+            Remove key from settings
+        commit 3fa94d8
+            Add upload to storage
+      why: "Two commits: one added the key and one removed it. The older one still contains it, so the key has to be replaced."
+    - q: Scan the whole git history of the current repository with gitleaks.
+      accept: ["gitleaks git", "gitleaks git .", "gitleaks detect", "gitleaks detect -s ."]
+      extra: ["-v", "--redact", "--no-banner", "-r"]
+      hint: "gitleaks takes the name of what it should scan. Here that is the name of the version control system."
+      output: |
+        412 commits scanned.
+        leaks found: 2
+      why: "It reads old commits as well as the present files. For each hit, the first question is whether the secret still works."
+
+data-protection.sensitive-data-in-logs:
+  order:
+    - q: A site puts the session token into the web address. Put how a stranger ends up in the account in order.
+      steps:
+        - The user opens an address that contains their session token
+        - The proxy writes the full address to its log
+        - The log is copied to an outside search service
+        - Someone with access to that service finds the line
+        - They open the same address and are signed in as the user
+      why: The database was never touched. Logs travel to many hands, so nothing secret belongs in an address.
+    - q: A user name forges a log entry. Put what happens in order.
+      steps:
+        - Someone signs up with a name that contains a line break and an invented refund entry
+        - The application writes the name to a plain text log
+        - The line break starts a new line in the file
+        - An auditor who searches for refunds finds the invented line
+      why: The auditor cannot tell the two kinds of line apart. JSON logs write the line break as text, so the entry stays one entry.
+  terminal:
+    - q: With grep, search every file under logs for the word Bearer.
+      accept: ["grep -r Bearer logs", "grep -R Bearer logs"]
+      extra: ["-n", "-i", "-w", "-F", "-E", "-H", "-I", "-s", "-a"]
+      hint: "grep takes the word first and the folder second. It needs one option to go into folders."
+      output: |
+        logs/webhook.log:DEBUG headers={'Host': 'api.acme.example', 'Authorization': 'Bearer eyJhbGciOi...'}
+      why: "Bearer comes before a token. Someone logged all headers, so everyone who reads this log can act as that caller until the token ends."
+    - q: app.log has one JSON object on each line. With jq, print the ones whose event is record.viewed.
+      accept:
+        - "jq 'select(.event == \"record.viewed\")' app.log"
+        - "jq 'select(.event==\"record.viewed\")' app.log"
+        - "jq '. | select(.event == \"record.viewed\")' app.log"
+        - "jq '. | select(.event==\"record.viewed\")' app.log"
+      extra: ["-c", "-r"]
+      hint: "jq has a filter called select, with a condition in brackets. Put the whole filter in single quotation marks and the text in double ones."
+      output: |
+        {
+          "event": "record.viewed",
+          "user": "u_318",
+          "patient": "p_9921",
+          "result": "ok"
+        }
+      why: "This says who looked at which record, without a name or any content. That is enough to investigate and does little harm if it leaks."
+
+secure-design.threat-modeling:
+  order:
+    - q: Customers upload a logo for their public page. Put the parts in the order in which the picture passes them.
+      steps:
+        - The customer's browser
+        - The web server
+        - The image program that makes it smaller
+        - The storage for finished pictures
+        - The public page
+      why: Drawing this path shows where to look. The picture crosses a trust boundary between the browser and the server, and again when strangers open the page.
+    - q: A crafted logo harms other customers. Put the attack in order.
+      steps:
+        - The attacker uploads a picture made to exploit the image program
+        - The image program opens it and runs the attacker's code
+        - The code reads the storage password from the program's settings
+        - The code replaces the logos of other customers
+      why: A threat model asks what each part could do if it were taken over. An image program without network or passwords would end this at the second step.
+
+secure-design.business-logic-flaws:
+  order:
+    - q: A gift card has 50 on it and pays for two purchases of 50. Put what happens in order.
+      steps:
+        - Two purchases arrive in the same instant
+        - Both read the balance and see 50
+        - Both decide that there is enough
+        - Both set the balance to 0 and approve
+      why: Nothing connects the check with the change. One UPDATE that subtracts only if the balance is high enough lets one purchase through.
+    - q: A refund is requested twice and paid once, thanks to an idempotency key. Put what happens in order.
+      steps:
+        - The client asks for a refund and sends a key with it
+        - The server pays the refund and stores the result under the key
+        - The answer is lost on the network
+        - The client sends the same request with the same key
+        - The server finds the key and returns the stored result
+      why: Honest programs repeat requests when an answer is lost. The key lets the server see that it has already paid.
+  terminal:
+    - q: Send the form data item=17&quantity=-3 to https://api.acme.example/cart.
+      accept:
+        - 'curl -d "item=17&quantity=-3" https://api.acme.example/cart'
+        - 'curl -d item=17 -d quantity=-3 https://api.acme.example/cart'
+      extra: ["-i", "-s", "-S", "-v", "-X POST"]
+      hint: "curl has a small letter for sending data. Quote the data, because & means something to the shell."
+      output: |
+        {"items":1,"total":-59.70}
+      why: "Each part of the request is allowed, and the total is below zero. The server has to check that a quantity is a whole number above zero."
+
+secure-design.safe-defaults:
+  order:
+    - q: An attacker makes a permission check fail open. Put the attack in order.
+      steps:
+        - The attacker floods the permission service with requests
+        - The permission service stops answering in time
+        - The application's call to it ends in an error
+        - The catch block returns true
+        - The attacker opens a report they have no right to
+      why: The attacker caused the error that let them in. Returning false would have cost some people a report for a while and nothing more.
+    - q: You remove an old endpoint that you believe nobody uses. Put the work in order.
+      steps:
+        - Measure for a full month that no calls arrive
+        - Switch it off and leave the code in place
+        - Wait to see whether anyone complains
+        - Delete the code
+      why: Measuring finds the monthly job, and switching off finds what the measurement missed. As long as the code is there, the way back is quick.
+  terminal:
+    - q: "With grep, find the text !== 'false' in every file under src, with line numbers."
+      accept:
+        - "grep -rn \"!== 'false'\" src"
+        - "grep -Rn \"!== 'false'\" src"
+      extra: ["-i", "-F", "-E", "-H", "-I", "-s"]
+      hint: "Put the text in double quotation marks, because it contains single ones. One option goes into folders and one shows line numbers."
+      output: |
+        src/access.js:2:  publicReports: process.env.PUBLIC_REPORTS !== 'false',
+      why: "If the setting is missing or misspelled, this is true and reports are public. Being public should need an exact 'true'."
+
+code-review.reading-code-for-risk:
+  order:
+    - q: You follow a file name through the code, from source to sink. Put its path to a damaged server in order.
+      steps:
+        - "An upload arrives with the file name ../app/settings.py"
+        - The handler reads the name from the request
+        - The handler joins the name to /data/
+        - The system resolves the path to /app/settings.py
+        - The upload overwrites the settings file
+      why: The request is the source and the write is the sink. Nobody between them asked what the name contains.
+  terminal:
+    - q: Show what the current branch changed since it split from main, and leave out newer commits on main. Use git diff.
+      accept:
+        - "git diff main...HEAD"
+        - "git diff main..."
+        - "git diff --merge-base main HEAD"
+        - "git diff --merge-base main"
+      extra: ["-p", "-w", "--patch-with-stat"]
+      hint: "Put dots between main and HEAD. Two dots compare the two ends. One more dot starts from where they split."
+      output: |
+        diff --git a/bookings/api.py b/bookings/api.py
+        -    booking = own_booking(user(), id)
+        +    booking = Booking.get(id)
+      why: "Three dots show only what this branch did. Read removed lines twice: here a check of the owner is gone, and it looks like tidying up."
+    - q: Most handlers call own_booking, and a few may call Booking.get directly. With grep, find the text Booking.get in every file under app, with line numbers.
+      accept:
+        - "grep -rn Booking.get app"
+        - "grep -Rn Booking.get app"
+        - "grep -rn 'Booking\\.get' app"
+        - "grep -Rn 'Booking\\.get' app"
+      extra: ["-F", "-w", "-E", "-H", "-I", "-s"]
+      hint: "grep with one option to go into folders and one for line numbers."
+      output: |
+        app/share.py:11:    booking = Booking.get(id)
+        app/bookings.py:7:    return Booking.get(id=id, clinic=user.clinic_id)
+      why: "A missing check is hard to see alone. Compared with its neighbour, share.py loads a booking without asking whose it is."
+
+code-review.judging-findings:
+  order:
+    - q: Four findings have the same score and guard the same kind of data. Put them in order of urgency, the most urgent at the top.
+      steps:
+        - On the public website, and attacks are going on
+        - On the public website, with no known attacks
+        - In a tool that only the office network can reach
+        - In a function that no code calls
+      why: The score describes the flaw in general. What differs is whether someone uses it, whether they can reach it, and whether it runs at all.
+    - q: A closed finding turns into a real hole. Put what happens in order.
+      steps:
+        - A scanner reports that a function reads any file it is given
+        - A reviewer sees that only a nightly job calls it and closes the finding
+        - A developer adds a download button that calls the same function
+        - The scanner stays silent, because the finding is closed
+        - A customer downloads the server's settings through the button
+      why: The reviewer was right on that day. A written reason such as "only the nightly job calls this" lets the next person see that it no longer holds.
+  terminal:
+    - q: Scan the current folder with Semgrep and the rules p/python.
+      accept:
+        - "semgrep scan --config p/python"
+        - "semgrep scan --config p/python ."
+        - "semgrep --config p/python"
+        - "semgrep --config p/python ."
+      extra: ["--error", "--verbose", "--json", "--text", "--metrics"]
+      hint: "semgrep takes the rules through an option called config."
+      output: |
+        app/search.py
+          9: possible SQL injection, string built from a variable
+        app/cache.py
+          4: MD5 used as a hash
+      why: "Each line is a question. Can a stranger control the string in line 9? Does the MD5 in line 4 protect anything?"
+    - q: Check the npm packages of this project for known flaws, and leave out the development ones.
+      accept: ["npm audit --omit=dev", "npm audit --production", "npm audit --only=prod"]
+      extra: ["--json", "--audit-level"]
+      hint: "The npm command is audit. The option that leaves something out is called omit, and its value is dev."
+      output: |
+        qs  <6.14.1
+        Severity: high
+        1 high severity vulnerability
+      why: "Packages that only run during development are not on your server, so this list comes closer to what a visitor can reach. The others still matter for your build."
+
+code-review.a-fix-that-lasts:
+  order:
+    - q: You fix a missing ownership check, and the test should prove it. Put the work in order.
+      steps:
+        - Write a test in which clinic B asks for clinic A's booking and expects a refusal
+        - Run the test and see it fail
+        - Add the owner to the query
+        - Run the test and see it pass
+      why: A test that has never failed may test nothing. Seeing it fail shows that it catches this flaw.
+    - q: Put these ways to stop a mistake from coming back in order, the strongest at the top.
+      steps:
+        - The dangerous function no longer exists
+        - The function exists, and forgetting the check leads to a refusal
+        - A rule reports a forgotten check in the pull request
+        - The guidelines ask people to remember the check
+      why: The strongest leaves nothing to get wrong, and the weakest relies on memory. Try to come in one step higher each time.
+  terminal:
+    - q: You found a flaw in letters.py. With git, show for each line which commit last changed it and when.
+      accept: ["git blame letters.py", "git annotate letters.py"]
+      extra: ["-w", "-M", "-C", "-l", "-e", "--date"]
+      hint: "The git command has an unfriendly name. It is what you should not do to a colleague."
+      output: |
+        3fa94d81 (Priya 2026-03-02 14) def letter_file(id):
+        3fa94d81 (Priya 2026-03-02 15)     letter = Letter.get(id)
+        3fa94d81 (Priya 2026-03-02 16)     return send_file(letter.path)
+      why: "The line has been there since March, so that is how far back to search the logs for misuse. The same commit is a good place to look for siblings."
+    - q: Fetch https://app.acme.example/.well-known/security.txt to see whether people who find a flaw know where to report it.
+      accept: ["curl https://app.acme.example/.well-known/security.txt"]
+      extra: ["-s", "-S", "-i", "-L", "-v", "-X GET"]
+      hint: "Plain curl and the address are enough."
+      output: |
+        Contact: mailto:security@acme.example
+        Expires: 2027-06-30T00:00:00Z
+      why: "Contact and Expires are the two required fields. Without this file, a finder has to guess whom to tell, and may tell everyone."

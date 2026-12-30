@@ -95,6 +95,7 @@ PRESETS = {
 
 _KEY = "ai"
 _log = logging.getLogger("uvicorn.error")
+_FALLBACK_KEY = "ai_fallback"
 
 
 def _env_defaults() -> dict:
@@ -158,11 +159,60 @@ def load_settings() -> dict:
         "base_url": (saved.get("base_url") or preset["base_url"]).rstrip("/"),
         "api_key": saved.get("api_key", ""),
         "expires_at": saved.get("expires_at", ""),
+        "fallback": _load_fallback(saved),
     }
 
 
+def _load_fallback(main: dict) -> dict | None:
+    """The second model, or None. At the same address as the first it can use the same key."""
+    saved = db.get_setting(_FALLBACK_KEY)
+    if not saved or saved.get("provider") not in PRESETS:
+        return None
+    provider = saved["provider"]
+    here = (provider, _address(provider, saved["base_url"]))
+    stored = keystore.get(_FALLBACK_KEY)
+    api_key = stored.get("api_key", "") if (stored.get("provider"), stored.get("address")) == here else ""
+    if not api_key and here == (main["provider"], _address(main["provider"], main.get("base_url"))):
+        api_key = main.get("api_key", "")
+    return {
+        "provider": provider,
+        "kind": PRESETS[provider]["kind"],
+        "model": saved["model"] or PRESETS[provider]["model"],
+        "base_url": here[1],
+        "api_key": api_key,
+        "expires_at": "",
+    }
+
+
+def save_fallback(provider: str, model: str, base_url: str, api_key: str | None) -> None:
+    """An empty provider turns it off. `api_key=None` keeps the stored key for the same provider at the same address."""
+    if not provider:
+        db.set_setting(_FALLBACK_KEY, {})
+        keystore.put(_FALLBACK_KEY, {})
+        return
+    if provider not in PRESETS or provider == "mock":
+        raise ValueError(f"Unknown provider: {provider}")
+    address, model = _address(provider, base_url), model.strip()
+    if not address and PRESETS[provider]["kind"] == "openai":
+        raise ValueError("Set the base URL for this provider.")
+    main = load_settings()
+    if (provider, address, model or PRESETS[provider]["model"]) == (main["provider"], main["base_url"], main["model"]):
+        raise ValueError("That is the model you already use. Choose a different one to fall back on.")
+    previous = keystore.get(_FALLBACK_KEY)
+    if api_key is not None:
+        keystore.put(_FALLBACK_KEY, {"api_key": api_key.strip(), "provider": provider, "address": address} if api_key.strip() else {})
+    elif (previous.get("provider"), previous.get("address")) != (provider, address):
+        keystore.put(_FALLBACK_KEY, {})  # it belongs to another address
+    try:
+        db.set_setting(_FALLBACK_KEY, {"provider": provider, "model": model, "base_url": base_url.strip()})
+    except BaseException:
+        keystore.put(_FALLBACK_KEY, previous)
+        raise
+
+
 def sign_in_expired(settings: dict) -> bool:
-    return bool(settings["expires_at"]) and datetime.fromisoformat(settings["expires_at"]) <= db.now()
+    """With a fallback there is still a model to ask, so nothing has to wait for a new sign-in."""
+    return not settings.get("fallback") and bool(settings["expires_at"]) and datetime.fromisoformat(settings["expires_at"]) <= db.now()
 
 
 def has_key(settings: dict) -> bool:
@@ -199,12 +249,14 @@ def save_settings(provider: str, model: str, base_url: str, api_key: str | None,
 
 def public_settings() -> dict:
     settings = load_settings()
+    fallback = settings["fallback"]
     return {
         "provider": settings["provider"],
         "model": settings["model"],
         "base_url": settings["base_url"],
         "has_key": has_key(settings),
         "expires_at": settings["expires_at"],
+        "fallback": fallback and {**{k: fallback[k] for k in ("provider", "model", "base_url")}, "has_key": has_key(fallback)},
         "presets": [
             {
                 "id": key,

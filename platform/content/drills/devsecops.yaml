@@ -1,0 +1,759 @@
+# Order and terminal cards for Drills. The format is in platform/README.md, under Adding content.
+# Terminal cards are compared with `accept` and never run. The first accepted command is the one shown as the answer.
+
+pipeline-as-target.how-ci-cd-works:
+  order:
+    - q: A merged change goes live without a person in between. Put its way in order.
+      steps:
+        - An engineer merges a pull request into main
+        - The push to main triggers the workflow
+        - A runner picks up the job and checks out the code
+        - The job builds an image from the code
+        - The image is stored in the registry
+        - Production pulls the image and starts it
+      why: Each step takes what the one before it left. Whoever can change any of them can change production.
+  terminal:
+    - q: List the workflows of the repository acme/bookings with the GitHub CLI.
+      accept: ["gh workflow list -R acme/bookings", "gh workflow ls -R acme/bookings"]
+      extra: ["-a", "--all", "-L", "--limit"]
+      hint: "gh, then the thing, then list. One option names the repository."
+      output: |
+        NAME    STATE   ID
+        build   active  48210331
+        deploy  active  48210332
+      why: "Each line is a file of instructions that runs with the pipeline's rights. This is the list to start a review with."
+
+pipeline-as-target.threat-modeling-ci-cd:
+  order:
+    - q: An attacker gets from a test job without secrets into a signed release. Put the attack in order.
+      steps:
+        - The attacker opens a pull request with a changed test
+        - The test job runs that test
+        - The test writes a changed package into the shared cache
+        - The release job restores the cache and builds with that package
+        - The release job signs the image
+      why: No right was stolen. The job with great rights fetched the attacker's code by itself, and the signature now vouches for it.
+  terminal:
+    - q: List the caches that jobs of acme/bookings share, with the GitHub CLI.
+      accept: ["gh cache list -R acme/bookings", "gh cache ls -R acme/bookings"]
+      extra: ["-L", "--limit", "-S", "--sort", "-O", "--order"]
+      hint: "gh, the thing that is shared, then list. One option names the repository."
+      output: |
+        Showing 2 of 2 caches in acme/bookings
+
+        ID    KEY                SIZE        CREATED            ACCESSED
+        9120  deps-linux-node24  212.40 MiB  about 2 hours ago  about 5 minutes ago
+        9107  docker-layers      801.12 MiB  about 1 day ago    about 1 hour ago
+      why: "A cache is a place where jobs with different rights meet. For each one, ask who can write to it and who believes what is in it."
+
+pipeline-as-target.source-control:
+  order:
+    - q: Main needs one approval, and new commits do not cancel it. One stolen account gets code into production. Put the attack in order.
+      steps:
+        - The attacker opens a pull request with a harmless change
+        - A colleague reads it and approves
+        - The attacker adds a harmful commit to the same pull request
+        - The attacker merges with the approval that still counts
+        - The pipeline deploys main
+      why: The approval was for other content. Dismissing approvals when new commits arrive breaks this chain at the fourth step.
+  terminal:
+    - q: Check the signature on the latest commit, HEAD, with git.
+      accept: ["git verify-commit HEAD", "git log --show-signature -1", "git log --show-signature -n 1", "git log --show-signature -1 HEAD", "git log --show-signature -n 1 HEAD", "git show --show-signature", "git show --show-signature HEAD"]
+      extra: ["-v", "--raw", "--oneline", "-s", "--no-patch", "--stat"]
+      hint: "git has a command that joins verify and commit with a dash."
+      output: |
+        gpg: Signature made Mon Mar  2 09:10:44 2026 UTC
+        gpg:                using EDDSA key 3F1A77C09B2E4D58
+        gpg: Good signature from "Dana Reyes" [full]
+      why: "The author name is free text. A good signature ties the commit to a key, so it is the key you have to trust."
+    - q: Show the history of the file .github/CODEOWNERS, one line per commit.
+      accept: ["git log --oneline .github/CODEOWNERS", "git log --pretty=oneline .github/CODEOWNERS", "git log --format=oneline .github/CODEOWNERS"]
+      extra: ["--follow", "--all", "--no-decorate", "--decorate", "--abbrev-commit"]
+      hint: "git log takes a path. One option puts each commit on one line."
+      output: |
+        a81f2c9 Remove owner of /.github/workflows/
+        5c0d7e1 Add owners for infra and auth
+      why: "Whoever removes an owner can change the owned files afterwards. A commit like the first one here needs an explanation."
+
+secrets-and-identity.secrets-in-pipelines:
+  order:
+    - q: The repository has push protection. An engineer has a cloud key in a new file. Put what happens in order.
+      steps:
+        - The engineer commits the file on their computer
+        - The engineer runs git push
+        - The platform finds the key in the pushed commits and refuses them
+        - The engineer rewrites the commit without the key
+        - The platform accepts the push
+      why: The key never reached the repository. Deleting the file in a second commit would not do, because the first commit would still carry the key.
+    - q: Three services share a database password that is due for replacement. It has not leaked. Put the work in order so that nothing goes down.
+      steps:
+        - Create a second password that works beside the old one
+        - Switch the three services to the new password
+        - Check the database logs until nobody signs in with the old one
+        - Disable the old password
+      why: The old one is switched off only when the logs show that nobody needs it. A leaked password cannot wait like this.
+  terminal:
+    - q: Search the whole history of the repository in the current folder for secrets, with gitleaks.
+      accept: ["gitleaks git", "gitleaks git .", "gitleaks detect", "gitleaks detect --source ."]
+      extra: ["-v", "--redact", "--no-banner", "--log-opts=--all"]
+      hint: "The tool's name, then the kind of thing to scan. Three letters."
+      output: |
+        9:14AM INF 148 commits scanned.
+        9:14AM INF scanned ~1204418 bytes (1.20 MB) in 212ms
+        9:14AM WRN leaks found: 1
+      why: "It reads every commit, so it finds keys that were deleted long ago. It knows common formats, not your home-made password."
+    - q: With git log, find the commits on any branch that added or removed the text AKIAIOSFODNN7EXAMPLE.
+      accept: ["git log --all -S AKIAIOSFODNN7EXAMPLE", "git log --all -G AKIAIOSFODNN7EXAMPLE"]
+      extra: ["--oneline", "-p", "--stat", "--name-only", "--reverse", "--pickaxe-all"]
+      hint: "One option covers all branches. A capital S, and then the text, searches the changes."
+      output: |
+        commit 7d1e90b
+            Remove key from settings
+
+        commit 2f4ac13
+            Add upload settings
+      why: "Two commits: one put the key in and one took it out. It is still in the history, so it has to be replaced."
+
+secrets-and-identity.oidc-credentials:
+  order:
+    - q: A GitHub job deploys to AWS without a stored key. Put what happens in order.
+      steps:
+        - The job asks GitHub for a token about itself
+        - GitHub signs a token that names the repository and the environment
+        - The job sends the token to AWS and names a role
+        - AWS checks the signature, the audience and the subject
+        - AWS returns a credential that ends after a short time
+        - The job deploys with the credential
+      why: The check in the fourth step is where the security lies. GitHub signs tokens for everybody's repositories, so the rule must name yours.
+  terminal:
+    - q: Show the IAM role deploy-bookings with its trust policy, using the AWS CLI.
+      accept: ["aws iam get-role --role-name deploy-bookings"]
+      extra: ["--query"]
+      hint: "The service is iam, and the command is get-role. One option gives the name."
+      output: |
+        {
+          "Role": {
+            "RoleName": "deploy-bookings",
+            "Arn": "arn:aws:iam::111122223333:role/deploy-bookings",
+            "AssumeRolePolicyDocument": {
+              "Statement": [{
+                "Effect": "Allow",
+                "Action": "sts:AssumeRoleWithWebIdentity",
+                "Condition": {"StringLike": {
+                  "token.actions.githubusercontent.com:sub": "repo:acme*"
+                }}
+              }]
+            }
+          }
+        }
+      why: "The trust policy says who may enter. The star here also lets in an organization called acme-fans."
+    - q: A job has just signed in to AWS. Show which account and role its credentials belong to.
+      accept: ["aws sts get-caller-identity"]
+      extra: ["--query"]
+      hint: "The service is sts. The command asks for the identity of the caller."
+      output: |
+        {
+          "UserId": "AROA123456789EXAMPLE:GitHubActions",
+          "Account": "111122223333",
+          "Arn": "arn:aws:sts::111122223333:assumed-role/deploy-bookings/GitHubActions"
+        }
+      why: "assumed-role means a short-lived credential. If the line named a user instead, a stored key would still be in use."
+
+secrets-and-identity.runner-permissions:
+  order:
+    - q: GitHub works out what a job's GITHUB_TOKEN may do. Put the settings in the order they are applied, where a later one can override an earlier one.
+      steps:
+        - The default of the organization or repository
+        - The permissions at the top of the workflow
+        - The permissions of the job
+        - The cut to read-only for a pull request from a fork
+      why: A job without its own setting falls back to the one above it. That is why an empty setting at the top is the safe start.
+    - q: A workflow has no secrets and no permissions, but runs on the company's own server. Put the attack in order.
+      steps:
+        - The attacker pushes a branch with a changed test
+        - The company's server picks up the job and runs the test
+        - The test asks the machine's metadata address for credentials
+        - The metadata address returns credentials for the machine's cloud role
+        - The attacker reads cloud storage with them
+      why: The workflow file gave nothing away. The machine had rights of its own, and every job on it has them too.
+  terminal:
+    - q: Find every line with write-all under .github/workflows, with file name and line number.
+      accept: ["grep -rn write-all .github/workflows", "grep -Rn write-all .github/workflows", "grep -n write-all .github/workflows/*", "git grep -n write-all .github/workflows", "rg -n write-all .github/workflows"]
+      extra: ["-r", "-i", "-I", "-w", "-E", "-F", "-H", "-s"]
+      hint: "grep with one option to go into folders and one for line numbers. Then the text, then the folder."
+      output: |
+        .github/workflows/check.yml:3:permissions: write-all
+      why: "At the top of a workflow, write-all gives every right to each job without a setting of its own."
+    - q: List the files under .github/workflows that do not contain the word permissions.
+      accept: ["grep -rL permissions .github/workflows", "grep -RL permissions .github/workflows", "grep -L permissions .github/workflows/*", "grep -r --files-without-match permissions .github/workflows", "rg --files-without-match permissions .github/workflows"]
+      extra: ["-r", "-i", "-I", "-w", "-E", "-F", "-s"]
+      hint: "A small l in grep lists files that match. The capital letter lists the others."
+      output: |
+        .github/workflows/docs.yml
+        .github/workflows/nightly.yml
+      why: "In these files nobody decided, so the default of the repository or organization decides. In older ones that may be write access."
+
+poisoned-pipelines.malicious-pull-requests:
+  order:
+    - q: A workflow with the trigger pull_request_target builds pull requests. Put the takeover in order.
+      steps:
+        - A stranger opens a pull request with a changed build script
+        - The workflow starts with the project's own token and secrets
+        - The job checks out the stranger's code
+        - The job runs the build script
+        - The script sends the token to the stranger
+      why: The review never comes into it. The trigger alone is not the hole. It opens when the job fetches and runs the stranger's code.
+    - q: "A workflow has the line: echo \"Thanks for ${{ github.event.issue.title }}\". Put the attack in order."
+      steps:
+        - A stranger opens an issue whose title contains a shell command
+        - The platform inserts the title into the text of the script
+        - The shell reads the finished script
+        - The shell runs the stranger's command
+      why: The title is inserted before the shell looks at the script, so the shell cannot tell text from command. Passing it as an environment variable keeps them apart.
+  terminal:
+    - q: Find every line with pull_request_target under .github/workflows, with file name and line number.
+      accept: ["grep -rn pull_request_target .github/workflows", "grep -Rn pull_request_target .github/workflows", "grep -n pull_request_target .github/workflows/*", "git grep -n pull_request_target .github/workflows", "rg -n pull_request_target .github/workflows"]
+      extra: ["-r", "-i", "-I", "-w", "-E", "-F", "-H", "-s"]
+      hint: "grep, with one option for folders and one for line numbers. The trigger has underscores."
+      output: |
+        .github/workflows/label.yml:2:on: pull_request_target
+        .github/workflows/preview.yml:2:on: pull_request_target
+      why: "These runs have your rights, even for strangers. Read each file and check that it never fetches or runs code from the pull request."
+
+poisoned-pipelines.third-party-actions:
+  order:
+    - q: Your workflow uses an action by the tag v45. Put the attack through this action in order.
+      steps:
+        - Attackers get write access to the action's repository
+        - They move the tag v45 to a harmful commit
+        - Your next build looks up v45 and downloads that commit
+        - The harmful code reads secrets from the runner's memory
+        - The secrets appear in the build log, slightly encoded
+      why: Nobody on your side changed a line. With the full commit in the workflow, moving the tag would have changed nothing for you.
+  terminal:
+    - q: "Find every line with uses: under .github/workflows, with file name and line number."
+      accept: ["grep -rn uses: .github/workflows", "grep -Rn uses: .github/workflows", "grep -n uses: .github/workflows/*", "git grep -n uses: .github/workflows", "rg -n uses: .github/workflows"]
+      extra: ["-r", "-i", "-I", "-w", "-E", "-F", "-H", "-s"]
+      hint: "grep, with one option for folders and one for line numbers. Include the colon in the text."
+      output: |
+        .github/workflows/release.yml:9:      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        .github/workflows/release.yml:12:      - uses: quick-tools/list-changes@v45
+      why: "The first is fixed to a commit. The second is a tag, and its owner can put it on different code at any time."
+    - q: You are in a clone of an action. Print the full commit hash behind its lightweight tag v45.
+      accept: ["git rev-parse v45", "git rev-list -n 1 v45", "git rev-list -1 v45", "git rev-list -n1 v45", "git log -1 --format=%H v45", "git log -n 1 --format=%H v45", "git log -1 --pretty=%H v45", "git log -1 --pretty=format:%H v45", "git log -1 --format=format:%H v45", "git rev-parse v45^{commit}", "git rev-parse v45^{}", "git rev-parse v45^0", "git rev-parse refs/tags/v45", "git rev-parse tags/v45", "git rev-list --max-count=1 v45"]
+      extra: ["--verify"]
+      hint: "git rev-parse turns a name into the hash it stands for."
+      output: |
+        8f4b7f84864484a7bf31766abe9204da3cbe65b3
+      why: "This number depends on the content, so it is what you write after the @ in the workflow. Read the code at that commit before you trust it."
+
+poisoned-pipelines.runner-isolation:
+  order:
+    - q: One build server runs every job, one after the other. A test job robs the release job. Put the attack in order.
+      steps:
+        - A test job starts on the server and runs the attacker's code
+        - The code replaces the git program outside the work folder
+        - The test job ends and its work folder is deleted
+        - The release job starts on the same server
+        - The release job calls git and hands it a token
+      why: Deleting the work folder removed nothing that mattered. A new machine for each job would have thrown the changed program away.
+  terminal:
+    - q: Find every line with self-hosted under .github/workflows, with file name and line number.
+      accept: ["grep -rn self-hosted .github/workflows", "grep -Rn self-hosted .github/workflows", "grep -n self-hosted .github/workflows/*", "git grep -n self-hosted .github/workflows", "rg -n self-hosted .github/workflows"]
+      extra: ["-r", "-i", "-I", "-w", "-E", "-F", "-H", "-s"]
+      hint: "grep, with one option for folders and one for line numbers."
+      output: |
+        .github/workflows/check.yml:12:    runs-on: [self-hosted, deploy]
+        .github/workflows/deploy.yml:8:    runs-on: [self-hosted, deploy]
+      why: "These jobs run on your own machines. Here a check and a deployment share the same group, so one can leave something for the other."
+    - q: "Print only the mounts of the container runner-1, with docker inspect and the template '{{.Mounts}}'."
+      accept: ["docker inspect -f '{{.Mounts}}' runner-1", "docker container inspect -f '{{.Mounts}}' runner-1", "docker inspect -f '{{json .Mounts}}' runner-1", "docker container inspect -f '{{json .Mounts}}' runner-1"]
+      hint: "One option, short for format, takes the template. Quote it."
+      output: |
+        [{bind  /var/run/docker.sock /var/run/docker.sock   true rprivate}]
+      why: "The job has the Docker socket. It can start a container that controls the whole machine, so this container separates nothing."
+
+dependencies.vulnerable-packages:
+  order:
+    - q: A flaw is found in a package you ship. Put its way from the news to the repair in order.
+      steps:
+        - The project publishes the flaw with the affected versions
+        - Your daily scan matches those versions with your lockfile
+        - A pull request raises the version in the lockfile
+        - The pipeline installs from the changed lockfile and tests pass
+        - A new image replaces the one in production
+      why: Your code did not change before the alarm, which is why the scan runs daily. You are repaired when the new image runs, not when the pull request is merged.
+  terminal:
+    - q: A scanner reports img-resize, which you never chose. Let npm show which of your packages brings it in.
+      accept: ["npm ls img-resize", "npm explain img-resize", "npm why img-resize", "npm list img-resize"]
+      extra: ["-a", "--all", "--json", "-l", "--long", "--package-lock-only"]
+      hint: "npm can list the tree of packages. Two letters, and then the name."
+      output: |
+        bookings@2.3.0 /src/bookings
+        └─┬ pdf-kit@3.3.0
+          └── img-resize@0.9.0
+      why: "It is a transitive dependency of pdf-kit. So the first thing to try is a newer pdf-kit."
+    - q: Check the npm packages of this project for known flaws, and leave out the dev dependencies.
+      accept: ["npm audit --omit=dev", "npm audit --production", "npm audit --only=prod"]
+      extra: ["--audit-level", "--json", "--package-lock-only"]
+      hint: "npm audit does the check. One option omits a kind of dependency, here dev."
+      output: |
+        img-resize  <=0.9.0
+        Severity: moderate
+        Memory corruption on crafted images
+        No fix available
+        node_modules/img-resize
+
+        1 moderate severity vulnerability
+      why: "What remains is in the product. Flaws in test tools still count, but they can usually wait for the next regular update."
+
+dependencies.malicious-packages:
+  order:
+    - q: Your internal package is called billing-core, without a company prefix. Put the dependency confusion attack in order.
+      steps:
+        - The attacker learns the name billing-core
+        - They publish a public billing-core with a higher version
+        - Your build asks for billing-core and gets the public one
+        - Its install script runs and reads the job's credentials
+        - The script sends the credentials to the attacker
+      why: No test runs before the install script does. A company prefix that comes only from your own registry stops this at the third step.
+    - q: A worm spreads from package to package. Put one round of it in order.
+      steps:
+        - A maintainer installs an infected package
+        - Its install script finds the maintainer's publishing token
+        - The worm publishes infected versions of the maintainer's packages
+        - Other projects install those versions
+      why: Each round needs a lasting token to steal. Publishing from a pipeline with a short-lived identity takes that away.
+  terminal:
+    - q: Install exactly what package-lock.json says with npm, and run no install scripts.
+      accept: ["npm ci --ignore-scripts", "npm clean-install --ignore-scripts", "npm ci --ignore-scripts=true"]
+      extra: ["--no-audit", "--no-fund", "--omit"]
+      hint: "Not npm install, but the two-letter command. One option ignores the scripts."
+      output: |
+        added 214 packages, and audited 215 packages in 4s
+      why: "npm ci stops if the lockfile and package.json do not match. Without scripts, a harmful package cannot act during the installation."
+    - q: Install from requirements.txt with pip, and refuse every package without a matching hash.
+      accept: ["pip install --require-hashes -r requirements.txt", "pip3 install --require-hashes -r requirements.txt", "pip3 install -r requirements.txt --require-hashes", "python3 -m pip install --require-hashes -r requirements.txt", "python3 -m pip install -r requirements.txt --require-hashes"]
+      extra: ["--no-deps", "--only-binary", "--no-cache-dir"]
+      hint: "The option says that hashes are required. -r names the file."
+      output: |
+        ERROR: Hashes are required in --require-hashes mode, but they are missing from some requirements.
+            text-tools==2.3.1 --hash=sha256:9f2c4b7d10a35e8866f1c0d27be94a5312c8e07fa6b34d915e20c7718ab6f3d4
+      why: "One package had no fingerprint, so nothing was installed. With hashes, a replaced file under the same version is refused."
+
+dependencies.sboms-and-updates:
+  order:
+    - q: A library has a serious flaw. You keep an SBOM for each release. Put the search for the people who must act in order.
+      steps:
+        - Take the library and its affected versions from the advisory
+        - Search the SBOMs for those versions
+        - Note the digests of the releases that contain them
+        - Look up where those digests are running
+        - Tell the owners of those services
+      why: Each answer is the question for the next step. The SBOMs get you to a digest, and only an inventory gets you from there to a running service.
+  terminal:
+    - q: Make a component list of the finished image bookings:4.7.2 with syft, in the format cyclonedx-json.
+      accept: ["syft bookings:4.7.2 -o cyclonedx-json", "syft scan bookings:4.7.2 -o cyclonedx-json", "syft docker:bookings:4.7.2 -o cyclonedx-json", "syft scan docker:bookings:4.7.2 -o cyclonedx-json"]
+      extra: ["-q", "--quiet"]
+      hint: "The tool, then the image. The option for the output format is one letter."
+      output: |
+        {
+          "bomFormat": "CycloneDX",
+          "components": [
+            {"type": "library", "name": "openssl", "version": "3.5.4"},
+            {"type": "library", "name": "text-tools", "version": "2.3.1"}
+          ]
+        }
+      why: "It was made from the image, so it also lists openssl from the base image. The package file in the repository does not know about that."
+    - q: Compare the component list sbom.json with known flaws, using grype.
+      accept: ["grype sbom:sbom.json", "grype sbom:./sbom.json", "grype sbom.json", "cat sbom.json | grype", "grype < sbom.json"]
+      extra: ["-o", "-f", "--only-fixed", "-q", "--quiet"]
+      hint: "Tell the tool what kind of thing it gets: the word sbom, a colon and the file."
+      output: |
+        NAME        INSTALLED  FIXED IN  TYPE  VULNERABILITY   SEVERITY
+        text-tools  2.3.1      2.3.4     npm   CVE-2026-00001  High
+      why: "It does not need the image any more, only the list. So you can check every stored release each day in seconds."
+
+scanning.kinds-of-scanning:
+  order:
+    - q: Put these checks in the order in which a newly written line of code meets them.
+      steps:
+        - The editor underlines a dangerous function
+        - A hook searches for secrets before the push
+        - A code scanner comments on the pull request
+        - After the merge, a DAST tool attacks the test system
+        - A daily scan compares the released version with new flaws
+      why: The quick checks come where the author still has the code in mind. The last one never ends, because flaws become known without a change.
+  terminal:
+    - q: Scan the code in the current folder with semgrep, and let it choose the rules with the config auto.
+      accept: ["semgrep scan --config auto", "semgrep --config auto", "semgrep scan --config auto .", "semgrep --config auto ."]
+      extra: ["--error", "--quiet", "-q", "--verbose", "-v"]
+      hint: "One option, config, says which rules to use."
+      output: |
+        app/search.py
+          python.lang.security.audit.formatted-sql-query
+            Detected possible formatted SQL query.
+            31┆ db.execute(f"SELECT * FROM rooms WHERE name = '{name}'")
+      why: "This is SAST. It names the exact line without running anything, but it cannot say whether an attacker can reach it."
+    - q: Scan the current folder with trivy fs, and show only the severities HIGH and CRITICAL.
+      accept: ["trivy fs --severity HIGH,CRITICAL .", "trivy filesystem --severity HIGH,CRITICAL ."]
+      extra: ["--scanners", "--ignore-unfixed", "-q", "--quiet", "--no-progress"]
+      hint: "The option is called severity. Separate the two values with a comma, and end with the folder."
+      output: |
+        package-lock.json (npm)
+        Total: 1 (HIGH: 1, CRITICAL: 0)
+
+        Library     Vulnerability   Severity  Installed  Fixed
+        text-tools  CVE-2026-00001  HIGH      2.3.1      2.3.4
+      why: "This is SCA. It is reliable about versions, but it does not know whether your program uses the affected part."
+
+scanning.infrastructure-code:
+  order:
+    - q: A pipeline checks a Terraform plan before anything becomes real. Put the steps in order.
+      steps:
+        - terraform plan writes the changes to change.plan
+        - terraform show turns change.plan into JSON
+        - A tool checks the JSON and finds nothing forbidden
+        - terraform apply runs change.plan
+      why: The values are filled in only in the plan, so that is what gets checked. Applying the saved file means that what was checked is what happens.
+    - q: Reality and code drift apart and come together again. Put the events in order.
+      steps:
+        - The pipeline applies code in which the port is closed
+        - An engineer opens the port by hand during an outage
+        - The daily plan shows a change that nobody wrote
+        - The team applies the code again
+        - The next daily plan is empty
+      why: Checks that only read the code stayed green all the time. Only the comparison with reality showed the open port.
+  terminal:
+    - q: Plan the Terraform changes and save the plan to the file change.plan.
+      accept: ["terraform plan -out=change.plan", "terraform plan -out change.plan", "terraform plan --out=change.plan", "terraform plan -out=./change.plan", "terraform plan -out ./change.plan"]
+      extra: ["-input=false", "-no-color", "-compact-warnings"]
+      hint: "terraform plan has an option for the output file. It starts with a single dash."
+      output: |
+        Plan: 1 to add, 0 to change, 0 to destroy.
+
+        Saved the plan to: change.plan
+
+        To perform exactly these actions, run the following command to apply:
+            terraform apply "change.plan"
+      why: "The saved plan can be reviewed and then applied as it is. It can contain secrets in plain text, so few people should be able to read it."
+    - q: Check all infrastructure code in the folder infra with checkov.
+      accept: ["checkov -d infra", "checkov -d infra/", "checkov -d ./infra", "checkov -d ./infra/"]
+      extra: ["--compact", "--quiet", "--framework"]
+      hint: "One option names the directory."
+      output: |
+        Passed checks: 14, Failed checks: 1, Skipped checks: 0
+
+        Check: CKV_AWS_17: "Ensure all data stored in RDS is not publicly accessible"
+                FAILED for resource: aws_db_instance.bookings
+                File: /bookings.tf:14-23
+      why: "It reads the files and needs no access to the cloud, so it can run on every pull request. Values that come from variables may stay unknown to it."
+
+scanning.triage-and-noise:
+  order:
+    - q: An old program has 2,000 findings. Put how an engineer comes to see only the new one in order.
+      steps:
+        - The tool scans the old program
+        - Its 2,000 findings are saved as the baseline
+        - A pull request starts a new scan
+        - Findings that are in the baseline are left out
+        - The one that remains is shown on the changed line
+      why: The baseline has to exist before anything can be compared with it. The old pile is not forgotten. It is worked on separately.
+  terminal:
+    - q: Scan the image bookings:4.7.2 with trivy, and hide flaws that have no repaired version yet.
+      accept: ["trivy image --ignore-unfixed bookings:4.7.2", "trivy image --ignore-unfixed=true bookings:4.7.2"]
+      extra: ["--scanners", "-q", "--quiet", "--no-progress"]
+      hint: "After trivy image, one option ignores what is unfixed."
+      output: |
+        bookings:4.7.2 (debian 13.2)
+        Total: 1 (HIGH: 1)
+
+        Library  Vulnerability   Severity  Status  Installed    Fixed
+        openssl  CVE-2026-00002  HIGH      fixed   3.5.4-1      3.5.4-1+deb13u1
+      why: "Everything on this list can be repaired today by an update. The hidden flaws still exist, so look at them in another place."
+    - q: "Engineers silence semgrep with the comment nosemgrep. Find every line with it under src, with line numbers."
+      accept: ["grep -rn nosemgrep src", "grep -Rn nosemgrep src", "git grep -n nosemgrep src", "rg -n nosemgrep src"]
+      extra: ["-i", "-I", "-w", "-E", "-F", "-H", "-s"]
+      hint: "grep, with one option for folders and one for line numbers."
+      output: |
+        src/export.py:88:    os.system(cmd)  # nosemgrep
+        src/search.py:31:    db.execute(q)  # nosemgrep: checked, q is a constant
+      why: "The second has a reason. The first made a report disappear without one, and it is the one to ask about."
+
+build-integrity.signing:
+  order:
+    - q: A pipeline signs an image with Sigstore and without a lasting key. Put what happens in order.
+      steps:
+        - The pipeline proves its identity to Fulcio
+        - Fulcio issues a certificate that is valid for minutes
+        - The pipeline signs the image digest
+        - The deployment checks that the signer is the expected workflow
+        - The deployment starts that digest
+      why: There is no key left to steal. The protection comes from the fourth step, because anyone can get a valid signature in their own name.
+  terminal:
+    - q: The variable $IMAGE holds an image with its digest. Verify its signature with cosign and the public key cosign.pub.
+      accept: ["cosign verify --key cosign.pub $IMAGE", "cosign verify --key cosign.pub ${IMAGE}", "cosign verify --key ./cosign.pub $IMAGE"]
+      hint: "cosign verify, an option for the key, then the image."
+      output: |
+        The following checks were performed on each of these signatures:
+          - The cosign claims were validated
+          - The signatures were verified against the specified public key
+      why: "Naming the key says which signer you expect. The script around this has to stop when the command fails."
+    - q: The variable $IMAGE holds an image with its digest. Sign it with cosign, without a key of your own.
+      accept: ["cosign sign $IMAGE", "cosign sign ${IMAGE}"]
+      extra: ["-y", "--yes", "--yes=true"]
+      hint: "Without the option for a key, cosign uses a short-lived identity. So the command is short."
+      output: |
+        Generating ephemeral keys...
+        Retrieving signed certificate...
+      why: "The key exists only for this signature. The certificate says who signed, so whoever may run this job can sign in its name."
+
+build-integrity.provenance-and-slsa:
+  order:
+    - q: Put the way of an image with provenance in order, from the build to the start.
+      steps:
+        - The workflow release.yml builds the image from a commit
+        - The build platform signs a statement with the image digest and the commit
+        - The deployment checks that the signature on the statement is real
+        - The deployment compares repository, branch and workflow with the expected ones
+        - The image starts
+      why: The platform writes the statement, out of reach of the build steps. Its content is worth comparing only once the signature shows that it is real.
+  terminal:
+    - q: Check with the GitHub CLI that bookings.tar.gz has an attestation from the repository acme/bookings.
+      accept: ["gh attestation verify bookings.tar.gz -R acme/bookings", "gh at verify bookings.tar.gz -R acme/bookings"]
+      hint: "gh attestation verify takes the file. One option names the repository you expect."
+      output: |
+        Loaded digest sha256:4be1c07a9d... for file://bookings.tar.gz
+        Loaded 1 attestation from GitHub API
+        ✓ Verification succeeded!
+      why: "The file was built in the repository you named. It does not say that the source was good, or which branch it came from."
+
+build-integrity.registries:
+  order:
+    - q: Production runs the image bookings:stable, and nobody deploys tonight. Put the attack in order.
+      steps:
+        - The attacker steals a login that may push to the registry
+        - They push their own image as bookings:stable
+        - A running copy of the service crashes and is replaced
+        - The new copy asks the registry for bookings:stable
+        - The attacker's image runs in production
+      why: No source, no pipeline and no deployment were needed. Immutable tags stop the second step, and a digest in the deployment stops the fourth.
+  terminal:
+    - q: Make the tags in the Amazon ECR repository bookings IMMUTABLE.
+      accept: ["aws ecr put-image-tag-mutability --repository-name bookings --image-tag-mutability IMMUTABLE"]
+      extra: ["--registry-id"]
+      hint: "The command is put-image-tag-mutability. Two options: --repository-name and --image-tag-mutability."
+      output: |
+        {
+          "registryId": "555566667777",
+          "repositoryName": "bookings",
+          "imageTagMutability": "IMMUTABLE"
+        }
+      why: "A tag that is in use can no longer be put on another image. A second push with the same tag is refused."
+    - q: Show the images in the Amazon ECR repository bookings with their digests, tags and push times.
+      accept: ["aws ecr describe-images --repository-name bookings"]
+      extra: ["--query", "--registry-id", "--max-items"]
+      hint: "The service is ecr. The command describes the images, and one option names the repository."
+      output: |
+        {
+          "imageDetails": [{
+            "repositoryName": "bookings",
+            "imageDigest": "sha256:4be1c07a9d...",
+            "imageTags": ["stable"],
+            "imagePushedAt": "2026-11-03T02:14:09+00:00"
+          }]
+        }
+      why: "A push at two in the morning that no pipeline run explains is worth a question. The digest tells you exactly what was pushed."
+
+policy-gates.policy-as-code:
+  order:
+    - q: Someone creates a pod with kubectl. Put what the Kubernetes API server does with the request in order.
+      steps:
+        - It finds out who is asking
+        - It checks that this user may create pods here
+        - Mutating admission rules fill in or change settings
+        - Validating admission rules accept or refuse the result
+        - It stores the pod
+      why: Your policy sits in the validating step. It sees the final version after all changes, and nothing is stored if it refuses.
+  terminal:
+    - q: Test the file deployment.yaml with conftest against the rules in the folder policy.
+      accept: ["conftest test deployment.yaml", "conftest test -p policy deployment.yaml", "conftest test -p policy/ deployment.yaml", "conftest test -p ./policy deployment.yaml", "conftest test -p ./policy/ deployment.yaml"]
+      extra: ["-o", "--all-namespaces", "--no-color"]
+      hint: "The tool, the word test, then the file. It looks in the folder policy by itself."
+      output: |
+        FAIL - deployment.yaml - main - bookings: set runAsNonRoot to true, see /wiki/non-root
+
+        1 test, 0 passed, 0 warnings, 1 failure, 0 exceptions
+      why: "The message names the container and the repair. This is the early check, so the cluster has to refuse the same thing as well."
+    - q: The folder policy holds Rego rules and their tests. Run the tests with opa.
+      accept: ["opa test policy", "opa test policy/"]
+      extra: ["-v", "--fail-on-empty"]
+      hint: "The tool, the word test, then the folder."
+      output: |
+        PASS: 4/4
+      why: "Rules are programs, and a wrong one can stop everybody or let everything through. Each rule needs a test that passes and one that is refused."
+
+policy-gates.block-or-warn:
+  order:
+    - q: A rule against containers that run as administrator is introduced in steps. Put the steps in order, from the least to the most strict.
+      steps:
+        - Only the security team sees what the rule would stop
+        - Teams get a warning with a date
+        - New services that break the rule are stopped
+        - All services that break the rule are stopped
+      why: Watching shows how often the rule is wrong before it costs anyone time. Stopping new services early keeps the old pile from growing.
+    - q: The last gate before production fails open. Put an attack on it in order.
+      steps:
+        - The attacker overloads the service that checks signatures
+        - A deployment asks for a check and gets no answer
+        - The gate treats no answer as a yes
+        - An unsigned image starts
+      why: The attacker did not have to beat the check, only to break it. The last gate should fail closed, with an alarm and a way for emergencies.
+  terminal:
+    - q: Make Kubernetes warn about pods in the namespace bookings that break the level restricted. The label is pod-security.kubernetes.io/warn.
+      accept: ["kubectl label ns bookings pod-security.kubernetes.io/warn=restricted", "kubectl label ns/bookings pod-security.kubernetes.io/warn=restricted"]
+      extra: ["--overwrite", "--overwrite=true"]
+      hint: "kubectl label, then ns and the name, then the label, an equals sign and the level."
+      output: |
+        namespace/bookings labeled
+      why: "warn shows a message and stops nothing. The same label with enforce in place of warn refuses the pods."
+    - q: Scan bookings:4.7.2 with trivy so that a CRITICAL flaw ends the step with exit code 1. Lower severities must not.
+      accept: ["trivy image --exit-code 1 --severity CRITICAL bookings:4.7.2"]
+      extra: ["--ignore-unfixed", "--scanners", "-q", "--quiet", "--no-progress"]
+      hint: "After trivy image, two options: --exit-code and --severity."
+      output: |
+        bookings:4.7.2 (debian 13.2)
+        Total: 0 (CRITICAL: 0)
+      why: "Without the exit code, trivy reports and the pipeline goes on. That one option turns a warning into a gate."
+
+policy-gates.exceptions:
+  order:
+    - q: A team needs a public bucket for press photos. The gate reads a file of exceptions. Put the life of the exception in order.
+      steps:
+        - The gate stops the team's change
+        - The team asks, with a reason and what protects instead
+        - The person who bears the damage accepts the risk until a date
+        - The entry goes into the file that the gate reads
+        - The gate lets the change through
+        - The date passes and the gate refuses the bucket again
+      why: Someone decides before the entry exists, and the end needs nobody to remember it. An extension is a new decision.
+  terminal:
+    - q: "Find every line with checkov:skip under the folder infra, with file name and line number."
+      accept: ["grep -rn checkov:skip infra", "grep -Rn checkov:skip infra", "git grep -n checkov:skip infra", "rg -n checkov:skip infra"]
+      extra: ["-i", "-I", "-w", "-E", "-F", "-H", "-s"]
+      hint: "grep, with one option for folders and one for line numbers. The text contains a colon."
+      output: |
+        infra/press.tf:3:  #checkov:skip=CKV_AWS_20:photos for journalists, no personal data
+        infra/exports.tf:2:  #checkov:skip=CKV_AWS_20:see mail
+      why: "Each line is an exception somebody made in the code. Neither has an end date, and see mail is not a reason."
+    - q: Check only the file infra/press.tf with checkov, and skip the check CKV_AWS_20.
+      accept: ["checkov -f infra/press.tf --skip-check CKV_AWS_20", "checkov -f ./infra/press.tf --skip-check CKV_AWS_20"]
+      extra: ["--compact", "--quiet", "--framework"]
+      hint: "One option names a single file. The other is called skip-check."
+      output: |
+        Passed checks: 9, Failed checks: 0, Skipped checks: 0
+      why: "The exception covers one check in one file, and every other check still runs. Skipping it for the whole folder would also excuse buckets nobody asked about."
+
+deploy-and-operate.safe-deployment:
+  order:
+    - q: A database column gets a new name while old and new versions run side by side. Put the releases in order so that going back stays possible.
+      steps:
+        - Add the new column
+        - Write to both columns and copy the old values across
+        - Read from the new column
+        - Stop writing to the old column
+        - Delete the old column
+      why: At each step the version before it can still run. Deleting comes last, when no running version touches the old column and nobody needs to go back.
+    - q: A new version goes out as a canary. Put the steps in order.
+      steps:
+        - Someone other than the author approves the digest
+        - The new version gets 5 percent of the requests
+        - Its errors are compared with those of the old version
+        - The new version gets all requests
+        - The old version is shut down
+      why: The approval is for exact content, and the comparison needs both versions running at the same time. The old one stays until nobody needs the way back.
+  terminal:
+    - q: The new version of the Kubernetes deployment bookings is broken. Go back to the one before.
+      accept: ["kubectl rollout undo deployment/bookings", "kubectl rollout undo deployment bookings"]
+      extra: ["-n"]
+      hint: "kubectl rollout has a word for taking something back. Then the kind and the name."
+      output: |
+        deployment.apps/bookings rolled back
+      why: "This takes the program back, not the database. Check that the older version does not reopen a hole you have just closed."
+    - q: Show the earlier revisions of the Kubernetes deployment bookings.
+      accept: ["kubectl rollout history deployment/bookings", "kubectl rollout history deployment bookings"]
+      extra: ["-n"]
+      hint: "kubectl rollout again, with the word for the past."
+      output: |
+        deployment.apps/bookings
+        REVISION  CHANGE-CAUSE
+        11        <none>
+        12        <none>
+      why: "These are the versions you can go back to. The empty column means that nobody recorded why each one was made."
+
+deploy-and-operate.runtime-detection:
+  order:
+    - q: An intruder gets into the container of the bookings program. Put the events in order.
+      steps:
+        - A crafted request makes the bookings program start /bin/sh
+        - The shell writes the file /tmp/.cache/kworker
+        - The shell starts /tmp/.cache/kworker
+        - kworker connects to an unknown address
+      why: Each event is a sign of its own. With no shell in the image and a read-only file system, the attack would have failed early and stood out.
+    - q: A shell starts in a container that Falco watches. Put what follows in order.
+      steps:
+        - The operating system gets a call to start /bin/sh
+        - Falco sees the call and compares it with its rules
+        - A rule matches and Falco sends an alert
+        - The person on duty looks up the first step for this alert
+      why: Falco sees what programs do, not what their logs say. The last step is the one that changes something, so write it down beforehand.
+  terminal:
+    - q: List the files that were added or changed in the container bookings since it started from its image.
+      accept: ["docker diff bookings", "docker container diff bookings"]
+      hint: "docker has a command for the difference between a container and its image. Four letters."
+      output: |
+        C /tmp
+        A /tmp/.cache
+        A /tmp/.cache/kworker
+      why: "A means added. A program that was not in the image is one of the four signs, and this look does not disturb the container."
+    - q: The container bookings may be compromised. Cut it off from the Docker network backend without stopping it.
+      accept: ["docker network disconnect backend bookings", "docker network disconnect -f backend bookings"]
+      extra: ["-f", "--force"]
+      hint: "docker network, the opposite of connect, then the network and the container."
+      why: "The container keeps running, so its memory and processes can still be examined. If it is on other networks, disconnect those too."
+
+deploy-and-operate.vulnerability-management:
+  order:
+    - q: A bought program has a flaw, and the maker has no repair yet. Put the life of the bridge in order.
+      steps:
+        - The flaw becomes known
+        - A firewall rule blocks the known attack
+        - The maker releases a repaired version
+        - The repaired version is deployed
+        - The firewall rule is removed
+      why: The rule is a bridge and not a repair, so the flaw stays on the list until the new version runs. Removing the rule any earlier would open the hole.
+    - q: A running service has no owner, and nobody seems to need it. Put the work in order.
+      steps:
+        - Announce the date on which it will be switched off
+        - Switch it off in a way that can be undone
+        - Wait a month for someone to miss it
+        - Delete it with its data and access rights
+      why: The trial finds the people whom the announcement did not reach. A deleted service never has another flaw.
+  terminal:
+    - q: Rebuild the image bookings:4.7.3 from the current folder. Use no cache, and fetch the newest base image.
+      accept: ["docker build --pull --no-cache -t bookings:4.7.3 .", "docker buildx build --pull --no-cache -t bookings:4.7.3 ."]
+      extra: ["--load", "--progress=plain"]
+      hint: "docker build with three options: one pulls, one turns off the cache, one gives the tag."
+      output: |
+        [+] Building 48.2s (11/11) FINISHED
+         => => naming to docker.io/library/bookings:4.7.3
+      why: "The program is the same, but the system packages under it are new. From the cache, you would get the old ones with their known flaws."
+    - q: List the containers that are running on this machine, with the image each one uses.
+      accept: ["docker ps", "docker container ls", "docker container ps", "docker container list"]
+      extra: ["--no-trunc"]
+      hint: "docker, and the two letters that show processes on Linux."
+      output: |
+        CONTAINER ID   IMAGE            STATUS       NAMES
+        3f9a1c20b7de   bookings:4.7.2   Up 3 weeks   bookings
+        a07be4419c55   campaign:2022    Up 2 years   campaign
+      why: "You can only repair what you know is running. The second one has been up for two years, so ask who still needs it."

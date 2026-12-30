@@ -45,6 +45,9 @@ WRONG_MARK_COST = 20
 # Editing a policy takes longer than saying what is wrong with it.
 REPAIR_TIME_FACTOR = 2
 
+# For finishing a Drill, once a day for each topic. Small, because a Drill proves nothing.
+DRILL_XP = 10
+
 # Held topics a track's Rank takes. A finished track has 24.
 RANKS = ((1, "Recruit"), (3, "Analyst"), (8, "Engineer"), (16, "Architect"), (24, "Sentinel"))
 

@@ -14,6 +14,7 @@ import backup
 import boss
 import content
 import db
+import drill
 import game
 import keystore
 import names
@@ -27,6 +28,7 @@ import workshop
 from sheets import SHEETS_DIR
 
 STATUS_TTL = 30.0
+TEST_SECONDS = 30
 
 # One provider per settings value; rebuilt when the settings change.
 _provider: ai.Provider | None = None
@@ -41,6 +43,7 @@ async def _drop_provider() -> None:
     if _provider is not None:
         await _provider.close()
     _provider = _provider_for = _status = None
+    ai.fallback.forget()
 
 
 async def get_provider() -> ai.Provider:
@@ -73,10 +76,31 @@ async def ai_status() -> dict:
                     raise ai.AIError("The model server is running but has no models. Pull one first.")
                 result["model"] = models[0]
         result["available"] = True
+        if isinstance(provider, ai.FallbackProvider) and provider.resting():
+            result.update(model=settings["fallback"]["model"], provider=settings["fallback"]["provider"], detail=_standing_in(settings))
     except ai.AIError as exc:
         result["detail"] = str(exc)
+        if settings["fallback"] and await _fallback_ready(settings["fallback"]):
+            result.update(available=True, model=settings["fallback"]["model"], provider=settings["fallback"]["provider"], detail=f"{exc} {_standing_in(settings)}")
     _status = (time.monotonic(), result)
     return result
+
+
+def _standing_in(settings: dict) -> str:
+    return f"{settings['model'] or settings['provider']} is not answering, so {settings['fallback']['model'] or settings['fallback']['provider']} is standing in."
+
+
+async def _fallback_ready(settings: dict) -> bool:
+    try:
+        provider = ai.build_provider(settings)
+    except ai.AIError:
+        return False
+    try:
+        return bool(await provider.list_models())
+    except ai.AIError:
+        return False
+    finally:
+        await provider.close()
 
 
 async def ready_provider() -> ai.Provider | None:
@@ -207,6 +231,32 @@ async def put_ai_settings(body: AiSettings):
     return ai.public_settings()
 
 
+class Fallback(BaseModel):
+    # Empty turns the fallback off.
+    provider: str = ""
+    model: str = ""
+    base_url: str = ""
+    api_key: str | None = None
+
+
+@app.put("/api/ai/fallback")
+async def put_ai_fallback(body: Fallback):
+    try:
+        ai.save_fallback(body.provider, body.model, body.base_url, body.api_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    await _drop_provider()
+    return ai.public_settings()
+
+
+@app.post("/api/ai/fallback/test")
+async def test_fallback():
+    settings = ai.load_settings()["fallback"]
+    if not settings:
+        return {"ok": False, "model": "", "detail": "No fallback model is set."}
+    return await _try(settings)
+
+
 class SignIn(BaseModel):
     origin: str
     model: str = ""
@@ -244,15 +294,33 @@ async def get_ai_models():
 
 @app.post("/api/ai/test")
 async def test_ai():
-    """Send one real request to the configured model."""
+    """Send one real request to the configured model, and never to its fallback."""
     global _status
     _status = None
+    settings = {**ai.load_settings(), "fallback": None}
+    if ai.sign_in_expired(settings):
+        return {"ok": False, "model": "", "detail": str(ai.AISignInExpired())}
+    result = await _try(settings)
+    if result["ok"]:
+        ai.fallback.forget()  # it is back
+    return result
+
+
+async def _try(settings: dict) -> dict:
     try:
-        provider = await get_provider()
-        reply = await provider.chat("You are a connection test. Reply with the single word: ready", [{"role": "user", "content": "Say ready."}])
-        return {"ok": True, "model": provider.model, "detail": reply.strip()[:80]}
+        provider = ai.build_provider(settings)
     except ai.AIError as exc:
         return {"ok": False, "model": "", "detail": str(exc)}
+    try:
+        question = [{"role": "user", "content": "Say ready."}]
+        reply = await asyncio.wait_for(provider.chat("You are a connection test. Reply with the single word: ready", question), TEST_SECONDS)
+        return {"ok": True, "model": provider.model, "detail": reply.strip()[:80]}
+    except asyncio.TimeoutError:
+        return {"ok": False, "model": "", "detail": f"No answer in {TEST_SECONDS} seconds. The model may be overloaded. Try again later, or choose another."}
+    except ai.AIError as exc:
+        return {"ok": False, "model": "", "detail": str(exc)}
+    finally:
+        await provider.close()
 
 
 class ExplainRequest(BaseModel):
@@ -337,6 +405,43 @@ async def reply_spar(topic_id: str, body: SparMessage, tasks: BackgroundTasks):
     if result["turns"][-1]["cleared"]:
         tasks.add_task(backup.run)
     return result
+
+
+# ── Drills ────────────────────────────────────────────────────────────────────
+
+class CardAnswer(BaseModel):
+    text: str = ""
+    # The steps of an order card, as the learner arranged them.
+    steps: list[str] = Field(default=[], max_length=20)
+
+
+@app.get("/api/drill/{topic_id}")
+def get_drill(topic_id: str):
+    try:
+        return drill.deal(topic_id)
+    except drill.DrillError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+
+
+@app.post("/api/drill/{topic_id}/finish")
+def finish_drill(topic_id: str, tasks: BackgroundTasks):
+    try:
+        result = drill.finish(topic_id)
+    except drill.DrillError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+    if result["xp_awarded"]:
+        tasks.add_task(backup.run)
+    return result
+
+
+@app.post("/api/drill/{topic_id}/{kind}/{n}")
+async def mark_card(topic_id: str, kind: str, n: int, body: CardAnswer):
+    # Only an explain card is read by the model, so the others never wait for it.
+    provider = await ready_provider() if kind == "explain" and body.text.strip() else None
+    try:
+        return await drill.mark(topic_id, kind, n, body.text, body.steps, provider)
+    except drill.DrillError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
 
 
 # ── Workshop ──────────────────────────────────────────────────────────────────

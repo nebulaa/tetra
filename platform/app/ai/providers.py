@@ -307,6 +307,9 @@ class MockProvider:
             payload = {}
         if "struggles_in_a_row" in payload:
             return json.dumps(_mock_spar(payload))
+        if "learner_answer" in payload:
+            words = len(payload["learner_answer"].split())
+            return json.dumps({"result": "right" if words >= 8 else "partly" if words >= 4 else "wrong", "say": "Mock marking by answer length."})
         if "written_by" in payload:
             return json.dumps(_mock_assistant(payload))
         if "references" in payload:
@@ -383,7 +386,23 @@ def _mock_lesson(title: str) -> dict:
 
 
 def build_provider(settings: dict) -> Provider:
-    """Provider for the effective settings. Raises AIError when the settings cannot work."""
+    """Provider for the effective settings, with the fallback behind it if there is one. Raises AIError when they cannot work."""
+    second = settings.get("fallback")
+    if not second:
+        return _build(settings)
+    from .fallback import FallbackProvider  # it is built from the providers in this module
+
+    try:
+        first = _build(settings)
+    except AIError:
+        return _build(second)
+    try:
+        return FallbackProvider(first, _build(second), f"{settings['provider']} {settings['base_url']} {settings['model']}")
+    except AIError:
+        return first
+
+
+def _build(settings: dict) -> Provider:
     kind = settings["kind"]
     if kind == "mock":
         return MockProvider()

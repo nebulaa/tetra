@@ -34,6 +34,14 @@ _Avoid_: objective, learning goal, rubric point
 An unscored interview on one Topic. The tutor asks, says what was right and wrong, explains, and asks again. There is one per Topic, and it continues where it stopped. The code calls it a spar.
 _Avoid_: spar, chat, tutoring session
 
+**Drill**:
+A few minutes of small Cards on one Topic, marked one at a time, with some from earlier Topics. A missed Card comes back at the end. It pays a little XP once a day for each Topic and checks nothing off.
+_Avoid_: lesson, quiz, game, round
+
+**Card**:
+One exercise in a Drill. A Learner picks an answer against a clock, puts steps in order, types a command in a practice terminal that runs nothing, or reads a passage and explains it in their own words.
+_Avoid_: question (that word belongs to Tests), flashcard
+
 **Ask**:
 A page where the Learner asks the Tutor about Tetra, a Topic or anything they want to learn. It is grounded in what the app does, the list of Tracks and Topics, and the pages the question is about. It never gets check answers or Rubrics, keeps nothing beyond the browser tab and counts for nothing.
 _Avoid_: chat tab, assistant
@@ -145,7 +153,7 @@ The conclusion after a Test: understood, shaky or not yet.
 How a Defend question is scored when no Model is connected. The Learner answers, the Rubric is revealed, and the Learner marks the points they covered. It earns half XP.
 
 **XP**:
-Points earned from Tests. A Test's XP depends on its kind, the average Score and the Difficulty. Taking a Test again pays only the improvement over the Learner's best result.
+Points earned from Tests, and a few from Drills. A Test's XP depends on its kind, the average Score and the Difficulty. Taking a Test again pays only the improvement over the Learner's best result.
 _Avoid_: points, score
 
 **Player Level**:
@@ -168,7 +176,7 @@ The day's questions on Checked Off Topics that came due, one for each, up to fiv
 _Avoid_: patrol, revision, retake
 
 **Streak**:
-The number of weeks in a row in which the Learner answered a question, in Practice or a Test, on at least three days.
+The number of weeks in a row in which the Learner answered a question, in Practice, a Drill or a Test, on at least three days.
 
 **Name**:
 What the tutor calls the Learner. Optional, and it does not have to be real.
@@ -187,7 +195,11 @@ The material The tutor and the scoring must stay on: a Topic's Summary, Deep Div
 _Avoid_: knowledge base, RAG corpus, prompt
 
 **Model**:
-The language model that powers the tutor and scores the Tests. The Learner chooses one Provider and one Model for the whole app.
+The language model that powers the tutor and scores the Tests. The Learner chooses one Provider and one Model for the whole app, and can name a Fallback Model.
+
+**Fallback Model**:
+A second Model that answers when the first hangs or fails. It never answers a message the first one declined.
+_Avoid_: backup model (a Backup is a copy of Progress)
 
 **Provider**:
 Where the Model runs: a hosted service such as Anthropic, OpenAI or Google, or a Local Model Runtime such as Ollama.

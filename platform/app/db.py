@@ -27,6 +27,9 @@ PROGRESS_TABLES = (
     "quick_checks",
 )
 
+# The reason recorded with the XP a Drill pays.
+DRILL = "drill"
+
 
 def _conn() -> sqlite3.Connection:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -351,8 +354,19 @@ def total_xp() -> int:
         return conn.execute("SELECT COALESCE(SUM(amount), 0) AS xp FROM xp_events").fetchone()["xp"]
 
 
+def pay_drill(topic_id: str, amount: int) -> bool:
+    """XP for a Drill, unless this topic paid today. One statement, so finishing twice at once pays once."""
+    with _conn() as conn:
+        paid = conn.execute(
+            "INSERT INTO xp_events (id, amount, reason, ref, at) SELECT ?,?,?,?,? "
+            "WHERE NOT EXISTS (SELECT 1 FROM xp_events WHERE reason = ? AND ref = ? AND substr(at, 1, 10) = ?)",
+            (str(uuid.uuid4()), amount, DRILL, topic_id, _iso(), DRILL, topic_id, now().date().isoformat()),
+        )
+    return paid.rowcount > 0
+
+
 def mark_active() -> None:
-    """The learner answered something today, in a Spar or a fight."""
+    """The learner answered something today, in a Spar, a Drill or a fight."""
     with _conn() as conn:
         conn.execute("INSERT OR IGNORE INTO active_days (day) VALUES (?)", (now().date().isoformat(),))
 

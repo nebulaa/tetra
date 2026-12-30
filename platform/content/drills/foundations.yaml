@@ -1,0 +1,256 @@
+# Order and terminal cards for Drills. The format is in platform/README.md, under Adding content.
+# Terminal cards are compared with `accept` and never run. The first accepted command is the one shown as the answer.
+
+basics.linux-git-http:
+  order:
+    - q: A database password was committed and pushed. Put the response in order.
+      steps:
+        - Replace the password at the database
+        - Check the database logs for use of the old password
+        - Turn on secret scanning so the next one is caught before a push
+      why: Replacing the password comes first because the old one is already out. Everything after that limits the damage and stops a repeat.
+    - q: You are testing whether an endpoint checks who is calling. Put the requests in order, from no proof to full proof.
+      steps:
+        - No Authorization header, expecting 401
+        - A made-up token, expecting 401
+        - A valid token for a user without access, expecting 403
+        - A valid token for a user with access, expecting 200
+      why: One thing changes each time, so a surprising result points at exactly one missing check.
+  terminal:
+    - q: List everything in /etc/app, hidden files included, with owners and permissions.
+      accept: ["ls -la /etc/app"]
+      extra: ["-h", "-F"]
+      hint: "ls lists. One option asks for the long format, another for all files."
+      output: |
+        total 16
+        drwxr-xr-x  2 root root 4096 Mar  2 09:10 .
+        drwxr-xr-x 90 root root 4096 Mar  2 09:10 ..
+        -rw-r--r--  1 app  app   212 Mar  2 09:10 .env
+        -rw-r--r--  1 app  app   640 Mar  2 09:10 config.yaml
+      why: "-l shows permissions and -a shows hidden files. Here .env can be read by everyone, which is a finding."
+    - q: Search every file under the current folder for the word password, and show line numbers.
+      accept: ["grep -rn password .", "grep -rn password", "grep -Rn password .", "grep -Rn password"]
+      extra: ["-i", "-I", "-w", "-E", "-F", "-H", "-s"]
+      hint: "grep searches text. You need one option to go into folders and one for line numbers."
+      output: |
+        ./config.yaml:14:  password: changeme
+        ./docs/setup.md:8:Ask the team lead for the password.
+      why: "-r goes into folders and -n gives line numbers. It is a quick first look, not a full secret scan."
+    - q: Make the private key id_ed25519 readable and writable by its owner only.
+      accept: ["chmod 600 id_ed25519", "chmod u=rw,go= id_ed25519", "chmod 0600 id_ed25519", "chmod u=rw,g=,o= id_ed25519", "chmod u=rw,og= id_ed25519"]
+      hint: "chmod takes three digits: owner, group, everyone. Read is 4 and write is 2."
+      why: "6 is read plus write for the owner, and 0 is nothing for the group and everyone else."
+    - q: Request https://app.acme.example/health and show the response headers with the body.
+      accept: ["curl -i https://app.acme.example/health"]
+      extra: ["-s", "-S", "-L", "-X GET"]
+      hint: "curl makes the request. The option you need is short for include."
+      output: |
+        HTTP/2 200
+        content-type: application/json
+        strict-transport-security: max-age=31536000
+
+        {"status":"ok"}
+      why: "-i includes the response headers, which is where security policy such as HSTS shows up."
+
+basics.threat-modeling:
+  order:
+    - q: Put the four questions of a threat model in order.
+      steps:
+        - What are we working on?
+        - What can go wrong?
+        - What are we going to do about it?
+        - Did we do a good enough job?
+      why: You cannot ask what goes wrong until everyone agrees on what is being built.
+    - q: You are modeling a new photo upload. Put the work in order.
+      steps:
+        - Name what is worth protecting and draw how data moves
+        - Mark where data crosses a trust boundary
+        - Ask the STRIDE questions about each crossing
+        - Decide what to do about each threat and give it an owner
+      why: Each step narrows the next one. The boundary crossings tell you where the questions are worth asking.
+
+basics.shared-language:
+  order:
+    - q: A request asks to read someone's invoice. Put what a well-built server does in order.
+      steps:
+        - Receive the request over TLS
+        - Establish who is calling
+        - Check that this caller may read this invoice
+        - Return only the fields the caller needs
+      why: Authentication comes before authorization, because you cannot decide what a caller may do before you know who it is.
+    - q: Someone sends SQL injection at your site. Put the layers in the order the attack meets them.
+      steps:
+        - Input validation rejects values that make no sense
+        - A parameterized query keeps input from becoming SQL
+        - A least-privilege database user limits what a query can reach
+        - Monitoring shows that something odd ran
+      why: Each layer assumes the one before it failed. That is defense in depth.
+
+systems.networking:
+  order:
+    - q: You open https://app.acme.example for the first time. Put what happens in order.
+      steps:
+        - DNS turns the name into an address
+        - The browser opens a TCP connection to port 443
+        - The server presents its certificate and the browser checks it
+        - The browser sends the HTTP request, encrypted
+        - The server sends its response
+      why: The certificate is checked before any request is sent, so a cookie never goes to a server that failed the check.
+    - q: You are locking down a new database server. Put the work in order.
+      steps:
+        - Refuse all incoming connections by default
+        - Allow only the application servers to reach the database port
+        - Check that the application can connect and nothing else can
+      why: Start closed and open what is needed. The last check matters, because a rule nobody tested may not be doing anything.
+  terminal:
+    - q: Show the TCP ports this machine is listening on, as numbers, with the process behind each.
+      accept: ["ss -tlnp", "netstat -tlnp"]
+      hint: "ss shows sockets. Four letters: tcp, listening, numeric, process."
+      output: |
+        State   Recv-Q  Send-Q  Local Address:Port  Peer Address:Port  Process
+        LISTEN  0       128           0.0.0.0:22         0.0.0.0:*     users:(("sshd",pid=712,fd=3))
+        LISTEN  0       244         127.0.0.1:5432       0.0.0.0:*     users:(("postgres",pid=901,fd=5))
+      why: "The address matters as much as the port. 0.0.0.0 accepts connections from any network, and 127.0.0.1 only from this machine."
+    - q: Look up the address behind app.acme.example.
+      accept: ["dig app.acme.example", "dig app.acme.example A", "nslookup app.acme.example", "host app.acme.example"]
+      hint: "Three letters, and what you do in a garden."
+      output: |
+        app.acme.example.  300  IN  A  203.0.113.20
+      why: "dig asks DNS and shows the record. The 300 is how many seconds the answer may be cached."
+    - q: Connect to https://app.acme.example and watch the name lookup and the TLS handshake.
+      accept: ["curl -v https://app.acme.example"]
+      extra: ["-s", "-S", "-I", "-i", "-L", "-o /dev/null"]
+      hint: "curl again, with the option for verbose."
+      output: |
+        * Host app.acme.example:443 was resolved.
+        * Connected to app.acme.example (203.0.113.20) port 443
+        * SSL connection using TLSv1.3
+        *  subject: CN=app.acme.example
+        *  SSL certificate verify ok.
+      why: "-v shows each stage, so you can see where a connection fails: at the name, the port or the certificate."
+
+systems.cryptography:
+  order:
+    - q: A new user picks a password. Put what the server does in order.
+      steps:
+        - Receive the password over TLS
+        - Generate a random salt
+        - Run the password and the salt through Argon2id
+        - Store the salt and the hash
+      why: The salt has to exist before the hash is made, and the password itself is never written down.
+    - q: A team publishes a signed release. Put the steps in order.
+      steps:
+        - The team signs the file with its private key
+        - The user gets the file, the signature and a public key they trust
+        - The user verifies the signature with the public key
+        - The user installs the file
+      why: The check only means something if the public key came from somewhere you trust, and if it happens before you install.
+  terminal:
+    - q: Print hunter2 without a newline and encode it as Base64.
+      accept: ["echo -n hunter2 | base64", "printf hunter2 | base64", "printf %s hunter2 | base64"]
+      extra: ["-w 0"]
+      hint: "echo adds a newline unless you tell it not to. Then pipe into the encoder."
+      output: |
+        aHVudGVyMg==
+      why: "Without -n the newline would be encoded as well. Nothing is hidden here: it only looks different."
+    - q: Someone says aHVudGVyMg== is encrypted. Print it without a newline and decode it.
+      accept: ["echo -n aHVudGVyMg== | base64 -d", "echo aHVudGVyMg== | base64 -d", "echo aHVudGVyMg== | base64 -D", "printf aHVudGVyMg== | base64 -d", "printf %s aHVudGVyMg== | base64 -d", "base64 -d <<< aHVudGVyMg=="]
+      hint: "The same pipe as encoding, with one option on base64 to go the other way."
+      output: |
+        hunter2
+      why: "It came back without a key, so it was encoding and not encryption."
+    - q: Compute the SHA-256 fingerprint of release.tar.gz.
+      accept: ["sha256sum release.tar.gz", "shasum -a 256 release.tar.gz", "openssl dgst -sha256 release.tar.gz", "openssl sha256 release.tar.gz"]
+      hint: "The command is the name of the hash followed by sum."
+      output: |
+        9f2c4b7d10a35e8866f1c0d27be94a5312c8e07fa6b34d915e20c7718ab6f3d4  release.tar.gz
+      why: "Compare it with the value the publisher gives. That proves the file is unchanged only if the value itself came from somewhere you trust."
+
+systems.authentication:
+  order:
+    - q: Someone signs in with a password and a security key. Put what happens in order.
+      steps:
+        - The user sends a name and a password
+        - The server checks the password against the stored hash
+        - The server asks for the security key, and the user touches it
+        - The server creates a session and sets a cookie
+        - The browser sends the cookie with every request
+      why: The factors are checked once. After that the cookie stands for the user, which is why stealing it is as good as signing in.
+    - q: You let a calendar app read your work calendar through OAuth. Put the steps in order.
+      steps:
+        - The app sends you to the calendar provider
+        - You sign in at the provider and approve read access
+        - The provider sends your browser back to the app with a short-lived code
+        - The app exchanges the code for an access token
+        - The app reads your calendar with the token
+      why: You type your password only at the provider. The app never sees it and gets only the access you approved.
+  terminal:
+    - q: 'Call https://api.acme.example/me with the header "Authorization: Bearer wrong" and show the response headers.'
+      accept: ['curl -i -H "Authorization: Bearer wrong" https://api.acme.example/me']
+      extra: ["-s", "-S", "-L", "-X GET"]
+      hint: "curl with one option to include headers in the output, and a capital letter to send a header. Quote the header."
+      output: |
+        HTTP/2 401
+        www-authenticate: Bearer error="invalid_token"
+      why: "A made-up token must get 401. If this had returned 200, the server would not be checking tokens at all."
+
+practice.vulnerabilities-and-risk:
+  order:
+    - q: You are reading about a new flaw. Put the questions in the order that settles its priority fastest.
+      steps:
+        - Do we run the affected version at all?
+        - Can an attacker reach it?
+        - Is it being exploited, or likely to be?
+        - What would they get?
+        - What already stands in the way?
+      why: Each question can end the discussion. A flaw in something you do not run needs no score.
+    - q: You found a flaw in another company's product. Put what you do in order.
+      steps:
+        - Check that their disclosure policy covers what you tested
+        - Report it privately with steps to reproduce it
+        - Agree on a date with them
+        - Give them time to release a fix
+        - Publish the details
+      why: The people at risk are the users. Publishing before a fix hands the flaw to everyone at once.
+
+practice.logging-and-response:
+  order:
+    - q: An alert suggests that a stranger is using one of your access keys. Put the response in order.
+      steps:
+        - Confirm that the alert is real
+        - Revoke the key
+        - Save the logs and a copy of the affected machine
+        - Remove the cause and restore from a known good state
+        - Review what happened without blame
+      why: Contain early and keep evidence before cleaning up, because rebuilding the machine destroys what you need to understand it.
+    - q: Put these log events in the order that tells the story of a break-in.
+      steps:
+        - Two hundred failed sign-ins for one account
+        - A successful sign-in from the same address
+        - A new administrator is created
+        - Logging is switched off
+      why: A run of failures followed by a success is the alert worth having. By the last line the attacker is hiding.
+  terminal:
+    - q: Show the lines in auth.log that contain result=fail.
+      accept: ["grep result=fail auth.log"]
+      extra: ["-n", "-i", "-F", "-E", "-w"]
+      hint: "grep takes the text first and the file second."
+      output: |
+        2026-03-02T09:14:07Z user=4821 action=login result=fail source=203.0.113.7
+        2026-03-02T09:14:08Z user=4821 action=login result=fail source=203.0.113.7
+        2026-03-02T09:14:09Z user=4821 action=login result=fail source=203.0.113.7
+      why: "Three failures in three seconds from one address looks like a script, not a person."
+    - q: Count the lines in auth.log that contain result=fail.
+      accept: ["grep -c result=fail auth.log", "grep result=fail auth.log | wc -l"]
+      extra: ["-i", "-F", "-E", "-w"]
+      hint: "grep can count for you, with one letter."
+      output: |
+        214
+      why: "-c counts matching lines. The number tells you whether to worry before you read any of them."
+    - q: Follow auth.log and print new lines as they arrive.
+      accept: ["tail -f auth.log", "tail -F auth.log", "less +F auth.log"]
+      extra: ["-n"]
+      hint: "The command shows the end of a file. The option is short for follow."
+      output: |
+        2026-03-02T09:21:44Z user=4821 action=login result=success source=203.0.113.7
+      why: "-f keeps the file open. -F also survives the file being rotated, which logs often are."

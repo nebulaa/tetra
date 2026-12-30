@@ -35,7 +35,7 @@ export default async function TopicView({ id }: { id: string }) {
       <div className="mx-auto max-w-3xl">
         <p className="text-sm text-neutral-500"><Link href={trackPage} className="hover:text-accent-400">{topic.track.title}</Link></p>
         <h1 className="mb-6 mt-2 page-title">{topic.title}</h1>
-        <QuickCheck topicId={topic.id} questions={quiz.questions} practise={spar && ai.available ? `${topic.href}/spar` : null} />
+        <QuickCheck topicId={topic.id} questions={quiz.questions} practise={spar && ai.available ? `${topic.href}/spar` : null} drill={written ? null : `${topic.href}/drill`} />
       </div>
     );
   }
@@ -55,6 +55,7 @@ export default async function TopicView({ id }: { id: string }) {
           {spar && (ai.available
             ? <Link href={`${topic.href}/spar`} className={result ? "btn-quiet" : "btn-primary"}>Practise</Link>
             : <Link href="/settings#ai" className="btn-primary">Connect a model</Link>)}
+          {!written && <Link href={`${topic.href}/drill`} className="btn-quiet">Drill</Link>}
           {!later && <TestButton tier="topic" targetId={topic.id} label={result ? "Test again" : "Take the test"} quiet={Boolean(result) || Boolean(spar && !spar.ready)} />}
         </div>
         {later && <p className="mt-3 text-sm text-neutral-500">Its test opens once the topics before it are checked off.</p>}

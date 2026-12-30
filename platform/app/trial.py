@@ -178,7 +178,8 @@ async def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     db.init()
-    settings = ai.load_settings()
+    # One model at a time, so the results say something about it.
+    settings = {**ai.load_settings(), "fallback": None}
     print(f"Model: {settings['model'] or 'the first one installed'}, through {ai.PRESETS[settings['provider']]['label']}.")
     print(cost_text(settings, await estimate(settings)))
     if not args.yes:

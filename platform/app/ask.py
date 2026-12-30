@@ -46,11 +46,12 @@ ABOUT = """Tetra is a local web app for learning security. It runs on the learne
 - Track page (/track/<track>): the track's topics as a mind map (a list on a phone), its module tests and final test. Every track is open from the start. Foundations is the suggested first one.
 - Topic page: a summary, a deep dive, links to free sources, and check questions for the learner to try. It opens with a three-question quick check; all three right opens the topic's test early.
 - Practice (the topic's address plus /spar): the tutor teaches by asking, says plainly what was wrong, then asks something harder. Nothing is scored. It needs a model.
+- Drill (the topic's address plus /drill): four to ten small exercises marked at once: timed multiple choice, putting steps in order, typing a command in a pretend terminal, and answering about a passage in your own words. Missed ones come back at the end. It pays 10 XP once a day for each topic and works without a model.
 - Tests: a topic test (up to 3 questions), a module test (up to 5), a final test per track, and a capstone across the four tracks. A topic's test opens when the topics it needs are checked off; reading and practice are always open. The model scores written answers against a rubric; with no model the learner grades themselves for half XP. Some questions ask to mark faulty lines or repair an IAM policy, and need no model. Difficulty is easy, normal or hard. Interview mode adds a timer.
 - Reviews: a checked-off topic comes back after 3, 10 and 31 days, then every two months. XP and level show how much was done; a track's rank shows what is still remembered.
 - Range (/range): attack a pretend support assistant with a ticket, limit its tools, and attack again. Optional, no XP.
 - Workshop (/workshop): name a security or technology topic and the model writes a lesson with practice and a test. Not part of any track.
-- Settings (/settings): connect a model with the learner's own API key (Claude, GPT, Gemini, OpenRouter, DeepSeek, Ollama, custom or mock), set names, difficulty and interview mode, download or restore progress, and set up backups.
+- Settings (/settings): connect a model with the learner's own API key (Claude, GPT, Gemini, OpenRouter, DeepSeek, Ollama, custom or mock) and a fallback model for when it does not answer, set names, difficulty and interview mode, download or restore progress, and set up backups.
 - Ask (/ask, this page): questions and answers. The conversation is not saved and counts for nothing."""
 
 

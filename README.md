@@ -18,15 +18,17 @@ A place to practise and learn security topics in any order, with an AI tutor tha
 
 ## Quick start
 
-You need Docker with Compose v2.
+You need [Docker](https://docs.docker.com/get-docker/), and on Windows, WSL.
 
 ```bash
 git clone https://github.com/nebulaa/tetra.git
-cd tetra/platform
-docker compose up --build -d
+cd tetra
+./tetra
 ```
 
-Open **http://localhost:8080**. The first build takes a few minutes.
+It builds Tetra, picks a free port and opens your browser. The first time takes a few minutes. Stop it with `./tetra stop` and update it with `./tetra update`. Your progress is kept.
+
+To type just `tetra` from any folder, run `./tetra install` once.
 
 Using a coding agent? Point it at [AGENTS.md](AGENTS.md) and ask it to set Tetra up.
 
@@ -79,8 +81,6 @@ Tetra is designed for a frontier model from Anthropic, OpenAI or Google. You add
 - **How well any model teaches and scores has not been measured.** `trial.py` in the platform guide lets you check yours.
 
 The full list is in [known gaps](platform/GAPS.md).
-
-To stop Tetra, run `docker compose down` in `platform/`. To update, `git pull && docker compose up --build -d`. Progress is kept.
 
 ## Contributing
 

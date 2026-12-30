@@ -8,16 +8,19 @@ The app runs on your machine. With an AI model connected, what you type to the t
 
 ## Start
 
-You need Docker with Compose v2.
+You need Docker with Compose v2. From the top folder of the repository:
 
 ```bash
-cd platform
-docker compose up --build
+./tetra           # start, and open the browser
+./tetra stop      # stop; your progress is kept
+./tetra update    # get the latest version and start it
+./tetra logs      # see what it is doing
+./tetra install   # once, to type just "tetra" from any folder
 ```
 
-Open **http://localhost:8080**. A short setup asks what to call you and your tutor, connects an AI model, and opens Foundations, the short topics every track assumes. You can skip connecting a model and do it later.
+It uses the first free port from 8080 and prints the address. `PORT=8090 ./tetra` chooses one. A short setup asks what to call you and your tutor, connects an AI model, and opens Foundations, the short topics every track assumes. You can skip connecting a model and do it later.
 
-Add `-d` to run it in the background. Stop it with `docker compose down`, and update it with `git pull && docker compose up --build -d`. Your progress is kept.
+The script only wraps Docker Compose. Without it, run `docker compose up --build -d` in `platform/` and open http://localhost:8080.
 
 The app listens on localhost only. It has no login and it stores your API keys, so do not expose it to a network. It answers only to `localhost` and `127.0.0.1`, and it refuses changes sent by other websites open in your browser.
 
@@ -52,12 +55,14 @@ docker compose exec api python trial.py
 
 It sends 14 sample messages, some of them confidently wrong. It tells you what that costs and waits for a yes first, then writes every reply to `progress/trials/` for you to read. Your progress is not touched.
 
+**Fallback model.** Under Settings you can name a second model. It steps in when the first one fails or takes longer than 45 seconds (10 in a drill), and for five minutes after that, everywhere a model is used. It gets your messages while it does, and you pay its provider. Another model of the same provider can use the same key; a different provider also covers an outage. A message the first model's safety filter declined is not passed on.
+
 With no model connected the app still works. Topics, resources and check questions are all there, and in a test you answer and then grade yourself against the revealed rubric for half XP.
 
 You can also set the model before first start, without opening Settings:
 
 ```bash
-AI_PROVIDER=anthropic AI_API_KEY=sk-ant-... docker compose up --build
+AI_PROVIDER=anthropic AI_API_KEY=sk-ant-... ./tetra
 ```
 
 ## How it works
@@ -76,6 +81,7 @@ AI_PROVIDER=anthropic AI_API_KEY=sk-ant-... docker compose up --build
 - **XP.** A test is worth its base XP times your average score times the multiplier. Replaying pays only the improvement over your best result.
 - **Practice.** Your tutor teaches a topic by questioning you. It opens before you have read anything, says plainly when you are wrong and why, and asks a harder question next. You can ask questions back. Nothing is scored, and each idea in the topic turns from shaky to clear as you show you can use it. Practice needs an AI model.
 - **Ask.** **Ask** in the header is a chat where you can ask your tutor about Tetra, a lesson or anything you want to learn. The model is given what Tetra does, the list of tracks and topics with the ones you have passed, and the pages your question is about, but no check answers, rubrics or quick-check files. The conversation is not saved by the app; your browser keeps it until you close the tab. It needs an AI model, and nothing is sent until you press Enter.
+- **Drill.** Four to ten small exercises on a topic, marked at once: multiple choice against a clock you can turn off, steps to put in order, a command to type in a practice terminal that runs nothing, and a passage to read, put away and explain in your own words. A few choices come from earlier topics. What you miss comes back at the end. Finishing pays 10 XP, once a day for each topic, and checks nothing off. With no model, or one that takes more than 20 seconds, you compare your own explanation with a good answer. Ordering and terminal cards exist for Foundations so far.
 - **Range.** Break an assistant, on the AI Security page, has a pretend support assistant with fake tools and data. Attack it with a ticket, limit its tools, and attack again. It is optional and earns no XP. An attack makes up to six short requests to your model, and checking your limits makes none.
 - **Pages.** They show little at once. A track is a mind map of its topics (a list on a phone), and a topic folds away its deep dive, checks and links. **Ask** your tutor from the corner of a topic.
 - **Workshop.** Plan your next lesson on any security or technology topic. Your AI model writes it in a few minutes, with practice and a test. Nobody reviews these lessons. They earn XP but are not part of any track.
@@ -90,7 +96,7 @@ Progress is a SQLite file at `platform/progress/progress.db`.
 - **Folder backup.** After every test an archive is written to `platform/backups/`. To back up to the cloud, point that folder at one your sync client watches:
 
   ```bash
-  BACKUP_HOST_DIR=~/Dropbox/tetra docker compose up
+  BACKUP_HOST_DIR=~/Dropbox/tetra ./tetra
   ```
 
 - **S3-compatible bucket.** Optional, configured in Settings. Meant for AWS S3 and compatible services, though no real upload has been tested ([known gaps](GAPS.md)). Use a key that can only write to that bucket.
@@ -109,7 +115,7 @@ Progress is a SQLite file at `platform/progress/progress.db`.
 
 The `AI_*` variables are defaults. Once you save a model on the Settings page, the saved settings win.
 
-A variable typed before `docker compose up` applies to that run only. To keep it across restarts and updates, put it in `platform/.env`, which git ignores:
+A variable typed before `./tetra` applies to that run only, except that `./tetra` keeps the port of a Tetra that is already running. To keep it across restarts and updates, put it in `platform/.env`, which git ignores:
 
 ```
 PORT=8090
@@ -118,8 +124,8 @@ BACKUP_HOST_DIR=/home/you/Dropbox/tetra
 
 ## Troubleshooting
 
-- **"port is already allocated".** Something else uses 8080. Start with `PORT=8090 docker compose up --build -d`.
-- **The page does not load, or says the API is not reachable.** Read `docker compose logs api`. A content file that fails validation stops the API at startup, and the log names it.
+- **"port is already allocated".** Something else uses 8080. `./tetra` looks for a free port by itself, unless you set `PORT`. Choose another: `PORT=8090 ./tetra`.
+- **The page does not load, or says the API is not reachable.** Run `./tetra logs`. A content file that fails validation stops the API at startup, and the log names it.
 - **"The API key was rejected", or no credit.** Check the key and the billing page of the provider, then **Test** under Settings.
 - **You cannot delete or edit `progress/` or `backups/` (Linux).** The container runs as root, so it owns the files it writes. Use `sudo chown -R "$USER" progress backups`. Create a custom backup folder yourself before the first start.
 - **Ollama on Linux is not reached.** By default Ollama listens only on `127.0.0.1`. With Docker Engine, set `OLLAMA_HOST=172.17.0.1` (the Docker bridge; check yours with `ip addr show docker0`). For the systemd service, add it with `sudo systemctl edit ollama`, then restart it. `OLLAMA_HOST=0.0.0.0` also works, but it opens Ollama, which has no login, to your whole network.
@@ -133,6 +139,7 @@ content/tracks/<track>/track.yaml              title, description, and the final
 content/company.yaml                           the placeholder names exhibits may use
 content/capstone.yaml                          the capstone and its steps in order
 content/quiz/<track>.txt                       three quick-check questions a topic: question | right | wrong | wrong | why
+content/drills/<track>.yaml                    order and terminal cards for drills, optional
 content/tracks/<track>/<nn-module>/module.yaml title, summary, and the module test's questions
 content/tracks/<track>/<nn-module>/<nn-topic>.md   frontmatter, then the deep dive in markdown
 ```
@@ -193,6 +200,25 @@ boss:                          # the topic's test
       solution: "..."          # a policy that passes every request
 ```
 
+Drill cards for a topic, in `content/drills/<track>.yaml`. Every topic has a drill without them, made from its quick check, checks and page:
+
+```yaml
+basics.linux-git-http:           # module.topic
+  order:
+    - q: You found a leaked key. Put the response in order.
+      steps: [Replace the key, Check the logs for its use, Review how it leaked]   # 3 to 7, in the right order
+      why: The old key is already out, so replacing it comes first.
+  terminal:
+    - q: List everything in /etc/app, hidden files included, with permissions.
+      accept: ["ls -la /etc/app"]  # the first is shown as the answer. The order of options does not matter; list other ways that work
+      extra: ["-h"]                # options that may be added and change nothing that matters. `-n` allows any value
+      hint: "ls lists. One option asks for the long format, another for all files."
+      output: "..."                # what the pretend terminal prints. Optional
+      why: "-l shows permissions and -a shows hidden files."
+```
+
+Only ask for an order that has one right answer. Long and short options, `--name=value`, a leading `sudo` or `./` and `cat file | ...` are understood for the programs listed in `app/commands.py`; add a program there before using it in a card.
+
 `app/iam_policy.py` lists the parts of the policy language a Repair can use.
 
 Exhibits may only use the account ids, repositories and hosts listed in `company.yaml`, so that no real one slips in.
@@ -221,8 +247,10 @@ API_BASE_URL=http://127.0.0.1:8000 npm run dev
 | `app/content.py` | Loads and validates the content tree |
 | `app/game.py` | Rules: difficulty, XP, levels, stars, review schedule |
 | `app/boss.py` | The state machine of a test (the code calls it a fight) |
+| `app/drill.py`, `app/commands.py` | Deals and marks drills; compares typed commands without running them |
 | `app/tutor.py` | Prompts for the tutor and for scoring |
 | `app/ai/` | Model providers and their settings |
+| `app/ai/fallback.py` | Moves to the second model when the first hangs or fails |
 | `app/keystore.py` | Stores API keys, apart from the database |
 | `app/backup.py` | Archives, folder backup, S3 upload |
 | `app/sources/owasp-cheatsheets/` | OWASP Cheat Sheet Series, CC BY-SA 4.0, unmodified |
