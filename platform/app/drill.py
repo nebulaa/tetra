@@ -30,6 +30,7 @@ import db
 import game
 import quickcheck
 import tutor
+from ai.fallback import FallbackProvider
 from ai.providers import AIDeclined, AIError, Provider
 
 DRILL_DIR = content.CONTENT_DIR.parent / "drills"
@@ -244,7 +245,9 @@ async def _explained(topic: dict, check: dict, text: str, provider: Provider | N
         return {"result": "wrong", "say": "", "answer": check["a"]}
     if provider is not None:
         try:
-            marked = await asyncio.wait_for(tutor.mark_words(provider, topic, check, text), MODEL_SECONDS)
+            # With a second model, each gets half of the time.
+            share = MODEL_SECONDS / 2 if isinstance(provider, FallbackProvider) else MODEL_SECONDS
+            marked = await asyncio.wait_for(tutor.mark_words(provider, topic, check, text, share), MODEL_SECONDS)
             return {**marked, "answer": check["a"]}
         except asyncio.TimeoutError:
             return {"result": None, "say": "Your AI model is not answering right now. Compare your answer yourself.", "answer": check["a"]}

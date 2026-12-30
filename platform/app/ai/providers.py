@@ -386,7 +386,23 @@ def _mock_lesson(title: str) -> dict:
 
 
 def build_provider(settings: dict) -> Provider:
-    """Provider for the effective settings. Raises AIError when the settings cannot work."""
+    """Provider for the effective settings, with the fallback behind it if there is one. Raises AIError when they cannot work."""
+    second = settings.get("fallback")
+    if not second:
+        return _build(settings)
+    from .fallback import FallbackProvider  # it is built from the providers in this module
+
+    try:
+        first = _build(settings)
+    except AIError:
+        return _build(second)
+    try:
+        return FallbackProvider(first, _build(second), f"{settings['provider']} {settings['base_url']} {settings['model']}")
+    except AIError:
+        return first
+
+
+def _build(settings: dict) -> Provider:
     kind = settings["kind"]
     if kind == "mock":
         return MockProvider()

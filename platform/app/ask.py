@@ -51,7 +51,7 @@ ABOUT = """Tetra is a local web app for learning security. It runs on the learne
 - Reviews: a checked-off topic comes back after 3, 10 and 31 days, then every two months. XP and level show how much was done; a track's rank shows what is still remembered.
 - Range (/range): attack a pretend support assistant with a ticket, limit its tools, and attack again. Optional, no XP.
 - Workshop (/workshop): name a security or technology topic and the model writes a lesson with practice and a test. Not part of any track.
-- Settings (/settings): connect a model with the learner's own API key (Claude, GPT, Gemini, OpenRouter, DeepSeek, Ollama, custom or mock), set names, difficulty and interview mode, download or restore progress, and set up backups.
+- Settings (/settings): connect a model with the learner's own API key (Claude, GPT, Gemini, OpenRouter, DeepSeek, Ollama, custom or mock) and a fallback model for when it does not answer, set names, difficulty and interview mode, download or restore progress, and set up backups.
 - Ask (/ask, this page): questions and answers. The conversation is not saved and counts for nothing."""
 
 

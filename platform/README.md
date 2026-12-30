@@ -55,6 +55,8 @@ docker compose exec api python trial.py
 
 It sends 14 sample messages, some of them confidently wrong. It tells you what that costs and waits for a yes first, then writes every reply to `progress/trials/` for you to read. Your progress is not touched.
 
+**Fallback model.** Under Settings you can name a second model. It steps in when the first one fails or takes longer than 45 seconds (10 in a drill), and for five minutes after that, everywhere a model is used. It gets your messages while it does, and you pay its provider. Another model of the same provider can use the same key; a different provider also covers an outage. A message the first model's safety filter declined is not passed on.
+
 With no model connected the app still works. Topics, resources and check questions are all there, and in a test you answer and then grade yourself against the revealed rubric for half XP.
 
 You can also set the model before first start, without opening Settings:
@@ -248,6 +250,7 @@ API_BASE_URL=http://127.0.0.1:8000 npm run dev
 | `app/drill.py`, `app/commands.py` | Deals and marks drills; compares typed commands without running them |
 | `app/tutor.py` | Prompts for the tutor and for scoring |
 | `app/ai/` | Model providers and their settings |
+| `app/ai/fallback.py` | Moves to the second model when the first hangs or fails |
 | `app/keystore.py` | Stores API keys, apart from the database |
 | `app/backup.py` | Archives, folder backup, S3 upload |
 | `app/sources/owasp-cheatsheets/` | OWASP Cheat Sheet Series, CC BY-SA 4.0, unmodified |

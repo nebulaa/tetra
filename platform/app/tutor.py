@@ -290,13 +290,13 @@ async def score(
     }
 
 
-async def mark_words(provider: Provider, topic: dict, check: dict, text: str) -> dict:
+async def mark_words(provider: Provider, topic: dict, check: dict, text: str, timeout: float | None = None) -> dict:
     """Judge an answer to a Check, for a Drill. Returns result and say."""
     system = _WORDS_SYSTEM.format(
         tutor=names.get()["tutor"], learner=_learner_line(), title=topic["title"], source=topic_source(topic, check["q"])
     )
     payload = {"question": check["q"], "model_answer": check["a"], "learner_answer": text}
-    raw = parse_json(await provider.chat(system, [{"role": "user", "content": json.dumps(payload)}], WORDS_SCHEMA))
+    raw = parse_json(await provider.chat(system, [{"role": "user", "content": json.dumps(payload)}], WORDS_SCHEMA, timeout))
     if raw.get("result") not in ("right", "partly", "wrong"):
         raise AIError("The model's reply could not be used.")
     return {"result": raw["result"], "say": str(raw.get("say") or "").strip()}

@@ -195,7 +195,11 @@ The material The tutor and the scoring must stay on: a Topic's Summary, Deep Div
 _Avoid_: knowledge base, RAG corpus, prompt
 
 **Model**:
-The language model that powers the tutor and scores the Tests. The Learner chooses one Provider and one Model for the whole app.
+The language model that powers the tutor and scores the Tests. The Learner chooses one Provider and one Model for the whole app, and can name a Fallback Model.
+
+**Fallback Model**:
+A second Model that answers when the first hangs or fails. It never answers a message the first one declined.
+_Avoid_: backup model (a Backup is a copy of Progress)
 
 **Provider**:
 Where the Model runs: a hosted service such as Anthropic, OpenAI or Google, or a Local Model Runtime such as Ollama.

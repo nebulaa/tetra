@@ -156,6 +156,8 @@ export interface AiSettings {
   base_url: string;
   has_key: boolean;
   expires_at: string;
+  /** The model that steps in when this one hangs or fails. */
+  fallback: { provider: string; model: string; base_url: string; has_key: boolean } | null;
   presets: AiPreset[];
 }
 
