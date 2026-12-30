@@ -1,0 +1,901 @@
+# Order and terminal cards for Drills. The format is in platform/README.md, under Adding content.
+# Terminal cards are compared with `accept` and never run. The first accepted command is the one shown as the answer.
+
+foundations.shared-responsibility:
+  order:
+    - q: The same PostgreSQL database can run in three places. Put them in order of how much you patch yourself, from most to least.
+      steps:
+        - A server in your own data center
+        - An EC2 instance
+        - RDS for PostgreSQL
+      why: In your own building everything is yours. On EC2 the hypervisor moves to AWS, and on RDS the operating system and the database engine do too.
+    - q: Put the layers under an application on EC2 in order, from the bottom up.
+      steps:
+        - The building and its power
+        - The physical server
+        - The hypervisor
+        - The guest operating system
+        - The language runtime
+        - The application code
+      why: AWS secures the lowest three. From the guest operating system up, patching is yours.
+  terminal:
+    - q: AWS runs the database engine, and you decide who can reach it. Show the settings of every RDS database in the account.
+      accept: ["aws rds describe-db-instances"]
+      hint: "The pattern is aws, the service, and what to do. RDS calls a database a db instance, and the command starts with describe."
+      output: |
+        {
+            "DBInstances": [
+                {
+                    "DBInstanceIdentifier": "bookings",
+                    "Engine": "postgres",
+                    "PubliclyAccessible": true,
+                    "StorageEncrypted": true,
+                    "BackupRetentionPeriod": 7
+                }
+            ]
+        }
+      why: "PubliclyAccessible, encryption and backups are your side of the line. Here the database has a public address, and AWS will not tell you that this is wrong."
+
+foundations.accounts-and-scps:
+  order:
+    - q: A role in payments-prod makes a request. Put the places where a service control policy could limit it in order, from the top of the organization down.
+      steps:
+        - The organization's root
+        - The Workloads unit, which holds Prod and Non-prod
+        - The Prod unit
+        - The account payments-prod
+      why: Every level must leave room for the action. A deny at the root reaches every member account, and one on Prod leaves Non-prod alone.
+  terminal:
+    - q: List the service control policies in your organization.
+      accept: ["aws organizations list-policies --filter SERVICE_CONTROL_POLICY"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The service is organizations and the command is list-policies. It needs a filter: the full name of an SCP, in capitals with underscores."
+      output: |
+        {
+            "Policies": [
+                {"Id": "p-FullAWSAccess", "Name": "FullAWSAccess", "Type": "SERVICE_CONTROL_POLICY", "AwsManaged": true},
+                {"Id": "p-0a1b2c3d", "Name": "ProtectCloudTrail", "Type": "SERVICE_CONTROL_POLICY", "AwsManaged": false}
+            ]
+        }
+      why: "FullAWSAccess is still there, so this is a deny list. A policy in this list does nothing until it is attached to the root, a unit or an account."
+    - q: Find out which account is the management account of your organization.
+      accept: ["aws organizations describe-organization"]
+      hint: "The service is organizations. The command describes the one organization you are in."
+      output: |
+        {
+            "Organization": {
+                "Id": "o-exampleorgid",
+                "FeatureSet": "ALL",
+                "MasterAccountId": "666677778888"
+            }
+        }
+      why: "MasterAccountId is the management account. SCPs do not limit it, so nothing else should run there."
+
+foundations.threat-modeling-cloud:
+  order:
+    - q: An attacker steals a database without ever connecting to it. Put the attack in order.
+      steps:
+        - They steal a developer's login for the code host
+        - They push a change to the deployment workflow
+        - The pipeline runs that workflow with its AWS role
+        - The workflow shares a snapshot of the database with the attacker's account
+        - They restore the snapshot and read the data
+      why: Every step after the first uses a real permission on the cloud API. Follow the credentials, and ask at each step what would stop the next one.
+  terminal:
+    - q: List the EBS snapshots that your account owns and that all AWS users can restore.
+      accept: ["aws ec2 describe-snapshots --owner-ids self --restorable-by-user-ids all"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The command is ec2 describe-snapshots. Two options: --owner-ids with the word self, and --restorable-by-user-ids with the word all."
+      output: |
+        {
+            "Snapshots": [
+                {
+                    "SnapshotId": "snap-0a1b2c3d",
+                    "OwnerId": "111122223333",
+                    "Description": "bookings before upgrade",
+                    "Encrypted": false
+                }
+            ]
+        }
+      why: "Anyone with an AWS account can copy this disk. Sharing like this is a trust boundary that no architecture diagram shows."
+
+iam.policy-evaluation:
+  order:
+    - q: A role calls S3 in its own account. Put the checks in the order of the AWS evaluation logic.
+      steps:
+        - Look for a matching Deny in any policy that applies
+        - Check that the organization's policies leave room for the action
+        - Look for an allow in the bucket policy
+        - Look for an allow in the role's identity policies
+        - Check that the role's permissions boundary also allows it
+      why: One Deny ends it, so AWS looks for that before any allow. The organization's policies and the boundary only set limits and never grant.
+  terminal:
+    - q: List the managed policies attached to the role reporting.
+      accept: ["aws iam list-attached-role-policies --role-name reporting"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The service is iam. The command is list, attached, role, policies, joined by hyphens, and it needs the name of the role."
+      output: |
+        {
+            "AttachedPolicies": [
+                {
+                    "PolicyName": "AmazonS3FullAccess",
+                    "PolicyArn": "arn:aws:iam::aws:policy/AmazonS3FullAccess"
+                }
+            ]
+        }
+      why: "This is the caller's side. A role that only reads reports has full access to S3. Inline policies are not in this list: list-role-policies shows those."
+    - q: Print the resource policy on the bucket example-reports.
+      accept: ["aws s3api get-bucket-policy --bucket example-reports"]
+      extra: ["--query Policy"]
+      hint: "Bucket settings are under s3api, not s3. The command gets the bucket policy and needs the bucket."
+      output: |
+        {
+            "Policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::example-reports/*\"}]}"
+        }
+      why: "This is the resource's side. Principal * without a Condition means anyone at all can read the reports."
+
+iam.roles-and-sts:
+  order:
+    - q: An application on EC2 reads a file from S3 with its instance role. Put what happens in order.
+      steps:
+        - The SDK asks the instance metadata service for credentials
+        - The metadata service returns temporary credentials for the role
+        - The SDK signs the S3 request with them
+        - AWS checks the request against the role's permissions
+        - S3 returns the file
+      why: No key is stored anywhere. The role's trust policy lets EC2 hand out the credentials, and its permissions policy decides what they can do.
+    - q: A stranger tries to use your monitoring vendor as a confused deputy. Put the attempt in order.
+      steps:
+        - The stranger signs up as a customer of the same vendor
+        - They enter your role's ARN as if it were their own
+        - The vendor asks to assume your role and sends the stranger's external ID
+        - Your trust policy finds that the external ID is not yours and refuses
+      why: The vendor is honest and was tricked. The external ID says which customer it is working for, so the request fails.
+  terminal:
+    - q: Show which AWS identity your command line is using.
+      accept: ["aws sts get-caller-identity"]
+      hint: "The service hands out temporary credentials and has three letters. The command gets the identity of the caller."
+      output: |
+        {
+            "UserId": "AROADBQP57FF2AEXAMPLE:ana",
+            "Account": "111122223333",
+            "Arn": "arn:aws:sts::111122223333:assumed-role/oncall/ana"
+        }
+      why: "assumed-role means a temporary session: the role is oncall and the session name is ana. Attackers often run this first with a stolen key, because it needs no permissions."
+    - q: Show the role vendor-monitoring, including who may assume it.
+      accept: ["aws iam get-role --role-name vendor-monitoring"]
+      hint: "The service is iam. The command gets one role and needs its name."
+      output: |
+        {
+            "Role": {
+                "RoleName": "vendor-monitoring",
+                "AssumeRolePolicyDocument": {
+                    "Statement": [{
+                        "Effect": "Allow",
+                        "Principal": {"AWS": "arn:aws:iam::444455556666:root"},
+                        "Action": "sts:AssumeRole"
+                    }]
+                }
+            }
+        }
+      why: "AssumeRolePolicyDocument is the trust policy. This one trusts the vendor's whole account and asks for no external ID."
+
+iam.privilege-escalation:
+  order:
+    - q: A developer may create and invoke Lambda functions and pass any role. Put the way to administrator in order.
+      steps:
+        - Write code that attaches AdministratorAccess to their own user
+        - Create a function from that code and pass it the administrator role
+        - Invoke the function
+        - Lambda runs the code with the administrator role's credentials
+        - Their own user now has full access
+      why: They never assume the administrator role. Lambda does it for them, which is why PassRole should name the exact roles and the service.
+  terminal:
+    - q: List every user, group and role that has the policy arn:aws:iam::aws:policy/AdministratorAccess.
+      accept: ["aws iam list-entities-for-policy --policy-arn arn:aws:iam::aws:policy/AdministratorAccess"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "IAM calls users, groups and roles entities. The command lists entities for a policy and needs its ARN."
+      output: |
+        {
+            "PolicyGroups": [],
+            "PolicyUsers": [
+                {"UserName": "ci-old", "UserId": "AIDACKCEVSQ6C2EXAMPLE"}
+            ],
+            "PolicyRoles": [
+                {"RoleName": "administrator", "RoleId": "AROADBQP57FF2AEXAMPLE"}
+            ]
+        }
+      why: "These are the open administrators. Anyone who can write to IAM, or pass one of these roles, is an administrator as well and is not on this list."
+    - q: List the versions of the policy arn:aws:iam::111122223333:policy/deploy.
+      accept: ["aws iam list-policy-versions --policy-arn arn:aws:iam::111122223333:policy/deploy"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The service is iam. The command lists policy versions and needs the ARN of the policy."
+      output: |
+        {
+            "Versions": [
+                {"VersionId": "v2", "IsDefaultVersion": true, "CreateDate": "2026-03-02T03:12:44+00:00"},
+                {"VersionId": "v1", "IsDefaultVersion": false, "CreateDate": "2024-06-11T09:30:05+00:00"}
+            ]
+        }
+      why: "A new default version made at three in the morning deserves a look. It changes what every identity with this policy can do, and nothing had to be attached."
+
+iam.federation-sso:
+  order:
+    - q: An engineer signs in to AWS through the company's identity provider. Put what happens in order.
+      steps:
+        - AWS sends the browser to the identity provider
+        - The engineer enters a password and uses a security key
+        - The identity provider sends back a signed statement of who they are
+        - AWS checks the signature
+        - AWS issues temporary credentials for a role
+      why: The password and MFA stay with the identity provider. AWS only trusts its signature, and nothing permanent is created in AWS.
+    - q: A GitHub Actions job deploys to AWS without a stored key. Put the steps in order.
+      steps:
+        - The job asks GitHub for an identity token
+        - GitHub signs a token that names the repository and the branch
+        - The job sends the token to AWS STS
+        - STS compares the token with the role's trust policy
+        - The job receives temporary credentials
+      why: GitHub signs tokens for every repository on the platform. The check on the sub claim in the trust policy is what keeps the others out.
+  terminal:
+    - q: Sign in through IAM Identity Center for the profile prod-readonly.
+      accept: ["aws sso login --profile prod-readonly"]
+      extra: ["--no-browser", "--use-device-code"]
+      hint: "The service is sso and the command is what you do on a website. Name the profile."
+      output: |
+        Attempting to open your default browser.
+        Successfully logged into Start URL: https://acme.awsapps.example/start
+      why: "The browser handles the password and MFA. The command line gets credentials that expire, so no access key sits in a file."
+    - q: List the IAM users that still exist in this account.
+      accept: ["aws iam list-users"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The service is iam, and the command starts with list."
+      output: |
+        {
+            "Users": [
+                {
+                    "UserName": "ben-old-laptop",
+                    "Arn": "arn:aws:iam::111122223333:user/ben-old-laptop",
+                    "CreateDate": "2021-04-19T08:02:51+00:00",
+                    "PasswordLastUsed": "2022-01-10T15:40:12+00:00"
+                }
+            ]
+        }
+      why: "With federation this list should be almost empty. Disabling someone in the identity provider does nothing to an IAM user like this one."
+
+network.vpc-security-groups:
+  order:
+    - q: A visitor's request travels from the internet to an application server in a private subnet. Put what it passes in order.
+      steps:
+        - The internet gateway
+        - The network ACL of the public subnet
+        - The load balancer's security group
+        - The load balancer
+        - The application servers' security group
+        - The application server
+      why: A network ACL guards the subnet, so it comes before the security group on the resource. Only the load balancer needs to face the internet.
+  terminal:
+    - q: List the security groups with an inbound rule for 0.0.0.0/0. The filter is called ip-permission.cidr.
+      accept: ["aws ec2 describe-security-groups --filters Name=ip-permission.cidr,Values=0.0.0.0/0"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The command is ec2 describe-security-groups. A filter is written as --filters Name=...,Values=..."
+      output: |
+        {
+            "SecurityGroups": [
+                {
+                    "GroupId": "sg-0a1b2c3d",
+                    "GroupName": "app-debug",
+                    "IpPermissions": [
+                        {"IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
+                    ]
+                }
+            ]
+        }
+      why: "Port 443 on a load balancer is a normal answer. Port 22 is not. IPv6 has a filter of its own, so check ::/0 as well."
+    - q: Open a shell on the instance i-0c5d1e2f with Session Manager.
+      accept: ["aws ssm start-session --target i-0c5d1e2f"]
+      extra: ["--reason"]
+      hint: "Session Manager is part of Systems Manager, which is ssm. You start a session, and the instance is the target."
+      output: |
+        Starting session with SessionId: ana-0a1b2c3d4e5f67890
+        sh-5.2$
+      why: "No inbound port, public address or SSH key was needed. IAM decided who could connect, and CloudTrail recorded it."
+
+network.private-connectivity:
+  order:
+    - q: A server calls Secrets Manager through an interface endpoint with private DNS. Put what happens in order.
+      steps:
+        - The VPC's resolver answers the service's usual name with a private address
+        - The server opens a connection to that address
+        - The endpoint's security group lets the connection in
+        - The request reaches Secrets Manager over PrivateLink
+        - Secrets Manager returns the secret
+      why: The application needs no change, because the usual name now leads to an address inside your network. No route to the internet is needed.
+    - q: A subnet has no internet route, only an S3 endpoint with the default policy. Put the data theft in order.
+      steps:
+        - The attacker gets code running on a server in the subnet
+        - They put access keys for their own AWS account on it
+        - They upload customer files through the endpoint to a bucket they own
+        - They download the files from that bucket at home
+      why: The default endpoint policy allows every bucket, theirs included. Your IAM policies have no say, because they use their own identity.
+  terminal:
+    - q: Show the settings of the VPC endpoint vpce-0a1b2c3d, including its policy.
+      accept: ["aws ec2 describe-vpc-endpoints --vpc-endpoint-ids vpce-0a1b2c3d", "aws ec2 describe-vpc-endpoints --filters Name=vpc-endpoint-id,Values=vpce-0a1b2c3d"]
+      hint: "Endpoints are under ec2. The command describes VPC endpoints, and the option takes endpoint ids."
+      output: |
+        {
+            "VpcEndpoints": [
+                {
+                    "VpcEndpointId": "vpce-0a1b2c3d",
+                    "VpcEndpointType": "Gateway",
+                    "ServiceName": "com.amazonaws.eu-west-1.s3",
+                    "PolicyDocument": "{\"Statement\":[{\"Action\":\"*\",\"Effect\":\"Allow\",\"Resource\":\"*\",\"Principal\":\"*\"}]}"
+                }
+            ]
+        }
+      why: "This is the default policy, and it allows any bucket in any account. Limit it to your organization with aws:PrincipalOrgID and aws:ResourceOrgID."
+
+network.edge-protection:
+  order:
+    - q: A visitor asks for a page that is not cached. CloudFront has a web firewall attached. Put what happens in order.
+      steps:
+        - CloudFront ends the visitor's TLS connection
+        - The web firewall compares the request with its rules
+        - CloudFront looks for the page in its cache
+        - CloudFront adds a secret header and forwards the request
+        - The load balancer checks the secret header
+        - The application answers
+      why: The firewall has to read the request, so TLS ends before it. The secret header lets the load balancer refuse anyone who went round the edge.
+    - q: You are adding a managed rule set to a live site. Put the work in order.
+      steps:
+        - Turn the rules on in count mode
+        - Read which requests from real customers matched
+        - Exclude the one rule on the one path that got it wrong
+        - Switch the rule set to block
+      why: Count mode shows the false alarms without hurting anyone. The last step is the one that gets forgotten, and until then nothing is blocked.
+  terminal:
+    - q: 'Go round CloudFront: request https://203.0.113.20 with the header "Host: app.acme.example". Skip the certificate check and show the response headers.'
+      accept:
+        - 'curl -i -k -H "Host: app.acme.example" https://203.0.113.20'
+        - 'curl -v -k -H "Host: app.acme.example" https://203.0.113.20'
+        - 'curl -I -k -H "Host: app.acme.example" https://203.0.113.20'
+        - "curl -i --resolve app.acme.example:443:203.0.113.20 https://app.acme.example"
+        - "curl -i https://app.acme.example --resolve app.acme.example:443:203.0.113.20"
+      extra: ["-s", "-S", "-i", "-v", "-k", "-m", "-X GET"]
+      hint: "Three options for curl: one includes the headers, one is short for insecure but has the letter k, and a capital letter sends a header."
+      output: |
+        HTTP/2 403
+        server: awselb/2.0
+        content-type: text/plain; charset=utf-8
+
+        Forbidden
+      why: "The load balancer refused, because the request lacks the secret header that CloudFront adds. A 200 here would mean that anyone can skip the firewall."
+
+network.egress-control:
+  order:
+    - q: A server without an internet route leaks data through DNS. Put what happens in order.
+      steps:
+        - Malware puts a piece of data into a name under attacker.example
+        - The server asks the VPC's built-in resolver to look up that name
+        - The resolver passes the question to the name server for attacker.example
+        - The attacker reads the data in that name server's logs
+      why: The resolver does the talking, so the server needs no route out. Security groups do not filter it. DNS Firewall does.
+    - q: You are limiting the outbound traffic of a payment service without an outage. Put the work in order.
+      steps:
+        - Record what the service connects to for a few weeks
+        - Turn the record into a list of names, with the service's owner
+        - Send an alert for anything that is not on the list
+        - Block anything that is not on the list
+      why: The record makes the list, and the alerts show what the list missed. Blocking is safe once the alerts are quiet.
+  terminal:
+    - q: This server should have no way out. Request https://app.acme.example and give up after 5 seconds.
+      accept:
+        - "curl -m 5 https://app.acme.example"
+        - "curl --connect-timeout 5 https://app.acme.example"
+        - "curl https://app.acme.example --connect-timeout 5"
+      extra: ["-s", "-S", "-i", "-I", "-v", "-L", "-k", "-o /dev/null"]
+      hint: "curl has an option for the longest time it may take. The short form is m."
+      output: |
+        curl: (28) Connection timed out after 5002 milliseconds
+      why: "A timeout is the result you want here. Test this from the server itself, because a rule nobody has tried may not be doing anything."
+    - q: List the route tables with a route to 0.0.0.0/0. The filter is called route.destination-cidr-block.
+      accept: ["aws ec2 describe-route-tables --filters Name=route.destination-cidr-block,Values=0.0.0.0/0"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The command is ec2 describe-route-tables. A filter is written as --filters Name=...,Values=..."
+      output: |
+        {
+            "RouteTables": [
+                {
+                    "RouteTableId": "rtb-0a1b2c3d",
+                    "Routes": [
+                        {"DestinationCidrBlock": "10.0.0.0/16", "GatewayId": "local"},
+                        {"DestinationCidrBlock": "0.0.0.0/0", "NatGatewayId": "nat-0a1b2c3d"}
+                    ]
+                }
+            ]
+        }
+      why: "Subnets with this table can open connections to anywhere. The NAT gateway hides their addresses and filters nothing."
+
+data.s3-security:
+  order:
+    - q: A patient downloads a letter through a pre-signed URL. Put what happens in order.
+      steps:
+        - The patient asks the application for the letter
+        - The application checks that the letter belongs to this patient
+        - The application signs a URL that is valid for five minutes
+        - The patient's browser requests that URL from S3
+        - S3 checks the signature and the expiry time
+        - S3 sends the letter
+      why: S3 only sees a valid signature. Whether this person may have this letter has to be decided before the URL is signed.
+  terminal:
+    - q: Show the Block Public Access settings for the whole account 111122223333.
+      accept: ["aws s3control get-public-access-block --account-id 111122223333"]
+      hint: "Settings for the whole account are under s3control. The command gets the public access block and needs the account id."
+      output: |
+        {
+            "PublicAccessBlockConfiguration": {
+                "BlockPublicAcls": true,
+                "IgnorePublicAcls": true,
+                "BlockPublicPolicy": true,
+                "RestrictPublicBuckets": true
+            }
+        }
+      why: "With all four on, no bucket in the account can be public, whatever its own policy says. Next, make sure an SCP stops anyone turning them off."
+    - q: Make a link to s3://acme-documents/letter.pdf that works for 300 seconds.
+      accept: ["aws s3 presign s3://acme-documents/letter.pdf --expires-in 300"]
+      hint: "The command under s3 is presign. Another option says in how many seconds the link expires."
+      output: |
+        https://acme-documents.s3.eu-west-1.amazonaws.com/letter.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=300&X-Amz-Signature=EXAMPLE
+      why: "Whoever holds this link can read the letter for five minutes. Without --expires-in it would work for an hour."
+
+data.kms-encryption:
+  order:
+    - q: A role reads an S3 object that is encrypted with a customer managed key. Put what happens in order.
+      steps:
+        - S3 sends the object's encrypted data key to KMS
+        - KMS checks that the role may use the KMS key
+        - KMS returns the data key in readable form
+        - S3 decrypts the object with the data key
+        - S3 sends the readable object to the role
+      why: The KMS key never leaves KMS, and the object never travels to it. Without permission on the key there is no data key, and no file.
+    - q: You want to get rid of an old KMS key without losing data. Put the work in order.
+      steps:
+        - Disable the key
+        - Wait and see whether anything fails to decrypt
+        - Schedule the key for deletion
+        - The waiting period of 7 to 30 days runs out
+        - KMS deletes the key
+      why: Disabling can be undone and deleting cannot. After the last step everything encrypted under the key is unreadable for good.
+  terminal:
+    - q: Show the details of the KMS key with the alias alias/exports.
+      accept: ["aws kms describe-key --key-id alias/exports"]
+      hint: "The service is kms. The command describes a key, and the option for the key id also takes an alias."
+      output: |
+        {
+            "KeyMetadata": {
+                "KeyId": "1a2b3c4d-5e6f-4a1b-8c2d-9e0f1a2b3c4d",
+                "KeyManager": "CUSTOMER",
+                "Enabled": false,
+                "KeyState": "PendingDeletion",
+                "DeletionDate": "2026-03-09T03:20:00+00:00"
+            }
+        }
+      why: "CUSTOMER means the key policy is yours to set. PendingDeletion means the exports will be unreadable for good on that date, unless someone cancels."
+    - q: Someone scheduled the key 1a2b3c4d-5e6f-4a1b-8c2d-9e0f1a2b3c4d for deletion. Cancel it.
+      accept: ["aws kms cancel-key-deletion --key-id 1a2b3c4d-5e6f-4a1b-8c2d-9e0f1a2b3c4d"]
+      hint: "The service is kms. The command is cancel, key, deletion, joined by hyphens, and it needs the key id."
+      output: |
+        {
+            "KeyId": "arn:aws:kms:eu-west-1:111122223333:key/1a2b3c4d-5e6f-4a1b-8c2d-9e0f1a2b3c4d"
+        }
+      why: "The key is safe and still disabled, so nothing decrypts until you run enable-key. Then find out in CloudTrail who scheduled it."
+
+data.secrets-management:
+  order:
+    - q: A database password rotates by alternating between two users. The application is using user A. Put what happens in order.
+      steps:
+        - User B gets a new password in the database
+        - The rotation tests that user B can log in
+        - The secret in Secrets Manager switches to user B
+        - The application fetches the secret and logs in as user B
+      why: User A keeps working the whole time, so there is no moment without a valid login. The application has to fetch again, or the next rotation breaks it.
+  terminal:
+    - q: Show when the secret billing/db was last changed and rotated, without reading its value.
+      accept: ["aws secretsmanager describe-secret --secret-id billing/db"]
+      hint: "The service is secretsmanager. Getting the value would show the password, so describe the secret instead. The option is its id."
+      output: |
+        {
+            "Name": "billing/db",
+            "RotationEnabled": false,
+            "LastChangedDate": "2022-03-14T10:21:37+00:00",
+            "LastAccessedDate": "2026-03-02T00:00:00+00:00"
+        }
+      why: "The password is four years old, still in use, and never rotates. You learned that without putting the password on your screen or in your history."
+    - q: Rotation is set up for the secret billing/db. Start a rotation now.
+      accept: ["aws secretsmanager rotate-secret --secret-id billing/db"]
+      extra: ["--rotate-immediately"]
+      hint: "The service is secretsmanager. The command rotates a secret and needs its id."
+      output: |
+        {
+            "ARN": "arn:aws:secretsmanager:eu-west-1:111122223333:secret:billing/db-a1b2c3",
+            "Name": "billing/db",
+            "VersionId": "0f1e2d3c-4b5a-4c6d-8e7f-a1b2c3d4e5f6"
+        }
+      why: "After a leak this is what helps, and deleting the commit is not. Try it on a quiet day too, so you know that the application picks up the new password."
+
+compute.ec2-imds:
+  order:
+    - q: A site fetches pictures from any address a user enters. Its server still allows IMDSv1. Put the attack in order.
+      steps:
+        - The attacker enters the metadata address as the picture's address
+        - The server sends a plain GET to the metadata service
+        - The metadata service returns the role's temporary credentials
+        - The site shows the response to the attacker
+        - The attacker calls AWS from their own machine as the role
+      why: The metadata service answers anything that asks from inside the instance. It cannot tell that the server is asking for someone else.
+    - q: Software on an EC2 instance reads metadata with IMDSv2. Put the exchange in order.
+      steps:
+        - The software sends a PUT request that says how long a token should last
+        - The metadata service returns a token
+        - The software sends a GET request with the token in a header
+        - The metadata service returns the data
+      why: A flaw that only lets someone choose an address can send neither the PUT nor the header, so it gets nothing.
+  terminal:
+    - q: You are on an EC2 server. Request http://169.254.169.254/latest/meta-data/ without a token and show the response headers.
+      accept:
+        - "curl -i http://169.254.169.254/latest/meta-data/"
+        - "curl -i http://169.254.169.254/latest/meta-data"
+        - "curl -v http://169.254.169.254/latest/meta-data/"
+        - "curl -v http://169.254.169.254/latest/meta-data"
+        - "curl -I http://169.254.169.254/latest/meta-data/"
+        - "curl -I http://169.254.169.254/latest/meta-data"
+      extra: ["-s", "-S", "-i", "-v", "-m", "-X GET"]
+      hint: "A plain curl request, with the option that includes the response headers."
+      output: |
+        HTTP/1.1 401 Unauthorized
+        Content-Length: 0
+        Server: EC2ws
+      why: "401 means that a token is required, so version 1 is off. A list of names with a 200 would mean that a simple request forgery can read the role's credentials."
+    - q: Require IMDSv2 tokens on the instance i-0c5d1e2f.
+      accept: ["aws ec2 modify-instance-metadata-options --instance-id i-0c5d1e2f --http-tokens required"]
+      extra: ["--http-endpoint enabled", "--http-put-response-hop-limit 1"]
+      hint: "The command is ec2 modify-instance-metadata-options. It needs the instance id, and --http-tokens set to a word that means you must."
+      output: |
+        {
+            "InstanceId": "i-0c5d1e2f",
+            "InstanceMetadataOptions": {
+                "State": "pending",
+                "HttpTokens": "required",
+                "HttpPutResponseHopLimit": 1,
+                "HttpEndpoint": "enabled"
+            }
+        }
+      why: "Version 1 requests now get 401. Check that the MetadataNoToken metric stays at zero before you do this, or old software on the server stops working."
+
+compute.lambda-security:
+  order:
+    - q: A function converts uploaded files by building a shell command from the file's name. Put the attack in order.
+      steps:
+        - A customer uploads a file whose name contains a shell command
+        - S3 sends an event with the file's name to the function
+        - The function pastes the name into its own command line
+        - The shell runs the customer's command
+        - That command sends the role's credentials to the customer
+      why: The event came from S3, but a stranger chose the name in it. Pass the name as a separate argument, and keep the role small.
+    - q: Clinic B receives a report about clinic A. The function writes every report to /tmp/report.pdf. Put what happened in order.
+      steps:
+        - A call for clinic A writes its report to /tmp/report.pdf
+        - Lambda reuses the same environment for a call for clinic B
+        - That call fails to write its own report
+        - The function sends /tmp/report.pdf to clinic B
+      why: Files in /tmp survive between calls. Use a unique name for each call, and clean up even after an error.
+  terminal:
+    - q: Show who may invoke the function resize-photo.
+      accept: ["aws lambda get-policy --function-name resize-photo"]
+      hint: "Who may call a function is in its resource policy. The service is lambda, the command gets the policy, and it needs the function name."
+      output: |
+        {
+            "Policy": "{\"Statement\":[{\"Sid\":\"PhotoUploads\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"s3.amazonaws.com\"},\"Action\":\"lambda:InvokeFunction\"}]}"
+        }
+      why: "S3 may call it and no Condition names a bucket or an account, so a stranger's bucket can trigger it too. Add aws:SourceArn and aws:SourceAccount."
+    - q: Show the function URL settings of resize-photo, including whether callers must sign in.
+      accept: ["aws lambda get-function-url-config --function-name resize-photo", "aws lambda list-function-url-configs --function-name resize-photo"]
+      hint: "The service is lambda. The command is get, function, url, config, joined by hyphens, and it needs the function name."
+      output: |
+        {
+            "FunctionUrl": "https://abc123example.lambda-url.eu-west-1.on.aws/",
+            "FunctionArn": "arn:aws:lambda:eu-west-1:111122223333:function:resize-photo",
+            "AuthType": "NONE"
+        }
+      why: "NONE means that Lambda does not check who is calling. With a policy that allows everyone, this is a public web page. AWS_IAM makes callers sign their requests."
+
+compute.containers:
+  order:
+    - q: A build container has the host's Docker socket mounted. Put the attack on the host in order.
+      steps:
+        - The attacker runs a command inside the build container
+        - They ask the Docker daemon, through the socket, for a new container with the host's disk mounted
+        - The daemon starts that container as root
+        - They read and change the host's files from the new container
+      why: The build container was not privileged, and it did not matter. Whoever can talk to the socket can start a container that is.
+  terminal:
+    - q: Start the image acme/bookings as user 1000, with a read-only file system and all capabilities dropped.
+      accept:
+        - "docker run --user 1000 --read-only --cap-drop ALL acme/bookings"
+        - "docker run --user 1000 --read-only --cap-drop all acme/bookings"
+        - "docker run --user 1000:1000 --read-only --cap-drop ALL acme/bookings"
+        - "docker run --user 1000:1000 --read-only --cap-drop all acme/bookings"
+      extra: ["--rm", "-d", "-i", "-t", "--name", "--security-opt", "--init", "-p", "--tmpfs", "-m", "--memory", "--pids-limit"]
+      hint: "docker run takes the options before the image. You need --user, --read-only and --cap-drop with the word for everything."
+      output: |
+        [INFO] Listening at: http://0.0.0.0:8000
+      why: "An attacker who gets in is not root, cannot drop tools on the disk, and has none of the extra powers that help with an escape. Most web applications never notice."
+    - q: Show the full build history of the image acme/bookings, without shortened lines.
+      accept: ["docker history --no-trunc acme/bookings", "docker image history --no-trunc acme/bookings", "docker history --no-trunc=true acme/bookings"]
+      extra: ["-H", "--human"]
+      hint: "The command is docker history. Another option tells it not to truncate."
+      output: |
+        CREATED BY
+        CMD ["gunicorn" "src.api:app"]
+        RUN |1 NPM_TOKEN=npm-demo-9f31 /bin/sh -c npm ci # buildkit
+        ARG NPM_TOKEN=npm-demo-9f31
+        WORKDIR /app
+      why: "The build argument is in the history, so anyone who can pull the image can read the token. Replace the token and use a build secret."
+
+compute.kubernetes:
+  order:
+    - q: You send a new pod to the Kubernetes API. Put what happens in order.
+      steps:
+        - The API server establishes who you are
+        - RBAC decides whether you may create pods here
+        - Admission control checks what is inside the pod
+        - The API server stores the pod in etcd
+        - The scheduler picks a node
+        - The kubelet on that node starts the containers
+      why: RBAC looks at who is asking and admission looks at what they ask for. A dangerous pod is refused before it is even stored.
+    - q: Someone may create pods in a namespace and may not read its secrets. Put the way round that in order.
+      steps:
+        - They write a pod that mounts the secret db-password
+        - The API accepts the pod, because they may create pods
+        - The node puts the secret's value into the container as a file
+        - Their program in the container prints the file
+      why: Nobody checked whether they may read the secret, because the pod got it for them. Permission to create pods includes every secret in the namespace.
+  terminal:
+    - q: Check whether the user ana may create pods in the namespace payments.
+      accept: ["kubectl auth can-i create pods -n payments --as ana"]
+      hint: "kubectl auth has a question in it: can-i. Give the verb, the resource and the namespace, and use --as to ask for somebody else."
+      output: |
+        yes
+      why: "This yes is bigger than it looks. A pod can mount any secret in payments and run as any service account there."
+    - q: List the network policies in the namespace payments.
+      accept: ["kubectl get networkpolicies -n payments", "kubectl describe networkpolicies -n payments"]
+      extra: ["-o", "--show-labels"]
+      hint: "kubectl get, then the resource in one word, then the namespace. The short name netpol works too."
+      output: |
+        No resources found in payments namespace.
+      why: "Without a policy, every pod in the cluster can connect to every pod in payments. A namespace is a name and not a wall."
+
+detection.cloudtrail-config-guardduty:
+  order:
+    - q: A CloudTrail event shows that a session of the role deploy deleted a bucket. Put the way back to a person in order.
+      steps:
+        - Read the session's access key ID in the event
+        - Find the AssumeRole event that issued that access key ID
+        - Read in that event which pipeline run took the role
+        - Look up who started that run
+      why: A role is not a person. The call that created the session says who took the role, and a good session name saves you the search.
+    - q: A stolen instance credential turns into a call to the engineer on duty. Put what happens in order.
+      steps:
+        - The thief calls AWS with the credential from outside
+        - CloudTrail records the call
+        - GuardDuty reads the event and sees an address that does not fit
+        - GuardDuty raises a finding
+        - An EventBridge rule sends the finding to whoever is on call
+      why: GuardDuty reads the record of the call, so it notices and does not prevent. Without the last step nobody would know.
+  terminal:
+    - q: Look up the recent CloudTrail events of the user name ana.
+      accept:
+        - "aws cloudtrail lookup-events --lookup-attributes AttributeKey=Username,AttributeValue=ana"
+        - "aws cloudtrail lookup-events --lookup-attributes AttributeValue=ana,AttributeKey=Username"
+      extra: ["--max-items", "--max-results", "--start-time", "--end-time", "--no-paginate"]
+      hint: "The command is cloudtrail lookup-events. The option is --lookup-attributes AttributeKey=...,AttributeValue=... and the key is Username."
+      output: |
+        {
+            "Events": [
+                {
+                    "EventName": "AuthorizeSecurityGroupIngress",
+                    "EventTime": "2026-03-02T14:02:11+00:00",
+                    "EventSource": "ec2.amazonaws.com",
+                    "Username": "ana"
+                }
+            ]
+        }
+      why: "For a role session the user name is the session name. This searches 90 days of management events in one Region, and reads of data are not in it."
+    - q: Check whether GuardDuty has a detector in the current Region.
+      accept: ["aws guardduty list-detectors"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The service is guardduty, and the command lists detectors."
+      output: |
+        {
+            "DetectorIds": []
+        }
+      why: "An empty list means that GuardDuty is off in this Region. Check the Regions you never use as well, because attackers like those."
+
+detection.logging-architecture:
+  order:
+    - q: Log file validation catches a changed CloudTrail log. Put what happens in order.
+      steps:
+        - CloudTrail delivers a log file to the bucket
+        - CloudTrail puts the file's hash into a signed digest
+        - An attacker edits the log file
+        - An investigator runs the validation
+        - The file's hash does not match the digest
+      why: The attacker can change the file but cannot sign a new digest. Validation shows the change, and Object Lock would have prevented it.
+  terminal:
+    - q: Check whether the trail named organization is logging right now.
+      accept: ["aws cloudtrail get-trail-status --name organization"]
+      hint: "The service is cloudtrail. The command gets the status of a trail and needs its name."
+      output: |
+        {
+            "IsLogging": false,
+            "LatestDeliveryTime": "2026-03-02T03:14:09+00:00",
+            "StopLoggingTime": "2026-03-02T03:15:22+00:00"
+        }
+      why: "The trail still exists, and it stopped recording at 03:15. A look at the list of trails would not have shown that. Alert on silence too."
+    - q: Show the Object Lock settings of the bucket acme-audit-logs.
+      accept: ["aws s3api get-object-lock-configuration --bucket acme-audit-logs"]
+      hint: "Bucket settings are under s3api. The command gets the object lock configuration and needs the bucket."
+      output: |
+        {
+            "ObjectLockConfiguration": {
+                "ObjectLockEnabled": "Enabled",
+                "Rule": {
+                    "DefaultRetention": {"Mode": "GOVERNANCE", "Days": 365}
+                }
+            }
+        }
+      why: "In GOVERNANCE mode, someone with a special permission can still delete logs early. In COMPLIANCE mode nobody can, the root user included."
+
+detection.incident-response:
+  order:
+    - q: Your evidence disappears at different times. Put it in the order you should collect it.
+      steps:
+        - Open connections and memory, gone when the server stops in a few minutes
+        - The server's disk, deleted when the server is replaced tonight
+        - Flow logs, kept for 14 days
+        - CloudTrail files in the archive, locked for a year
+      why: Collect what vanishes soonest. The archive will still be there next week, and the memory will not.
+    - q: Switching off a stolen key does not end the attack. Put what happens in order.
+      steps:
+        - The attacker uses the stolen key to assume a role
+        - You deactivate the key
+        - The attacker carries on with the role session
+        - You deny every session of the role issued before now
+        - The attacker's next call is refused
+      why: A session does not depend on the key that started it. It ends when it expires, or when a policy refuses its issue time.
+  terminal:
+    - q: Switch off the access key AKIAIOSFODNN7EXAMPLE of the user ana without deleting it.
+      accept: ["aws iam update-access-key --access-key-id AKIAIOSFODNN7EXAMPLE --status Inactive --user-name ana"]
+      hint: "The command is iam update-access-key. It needs the access key id, the user name, and a status of Inactive with a capital I."
+      why: "The key stops working and still exists for the investigation. Sessions that were made with it can go on, so end those next."
+    - q: Take a snapshot of the volume vol-0a1b2c3d.
+      accept: ["aws ec2 create-snapshot --volume-id vol-0a1b2c3d"]
+      extra: ["--description", "--tag-specifications"]
+      hint: "Volumes and snapshots are under ec2. The command creates a snapshot and needs the volume id."
+      output: |
+        {
+            "SnapshotId": "snap-0d4c3b2a",
+            "VolumeId": "vol-0a1b2c3d",
+            "State": "pending",
+            "StartTime": "2026-03-02T03:31:40+00:00"
+        }
+      why: "This keeps the disk as it is now. It does not hold memory or running programs, so capture those before the server stops."
+
+architecture.landing-zones:
+  order:
+    - q: An old account that nobody manages has to join your landing zone. Put the work in order.
+      steps:
+        - Find out who owns the account and what runs in it
+        - Bring it into the organization, in a unit with few rules
+        - Let the organization trail record its activity
+        - Search that record for work the strict rules would block
+        - Move it to the unit with the strict rules
+      why: Look, watch, and only then block. The trail can record the account only after it has joined, and the record shows what the rules would break.
+  terminal:
+    - q: List every account in your organization.
+      accept: ["aws organizations list-accounts"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The service is organizations, and the command lists accounts."
+      output: |
+        {
+            "Accounts": [
+                {"Id": "666677778888", "Name": "management", "Status": "ACTIVE", "JoinedMethod": "INVITED"},
+                {"Id": "111122223333", "Name": "production", "Status": "ACTIVE", "JoinedMethod": "CREATED"},
+                {"Id": "222233334444", "Name": "development", "Status": "ACTIVE", "JoinedMethod": "INVITED"}
+            ]
+        }
+      why: "INVITED accounts existed before they joined, so check that they got the baseline. An account that is missing from this list has no guardrails at all."
+    - q: List the accounts that run services for the whole organization as delegated administrators.
+      accept: ["aws organizations list-delegated-administrators"]
+      extra: ["--max-items", "--no-paginate"]
+      hint: "The service is organizations. The command is list, delegated, administrators, joined by hyphens."
+      output: |
+        {
+            "DelegatedAdministrators": [
+                {
+                    "Id": "555566667777",
+                    "Name": "tooling",
+                    "Status": "ACTIVE",
+                    "DelegationEnabledDate": "2025-05-06T08:12:30+00:00"
+                }
+            ]
+        }
+      why: "Daily security work happens in the tooling account, so people can stay out of the management account. Protect this account well, because it reaches all the others."
+
+architecture.guardrails:
+  order:
+    - q: A pull request would create an unencrypted disk. Put the places that could catch it in the order the change meets them.
+      steps:
+        - A scanner in the developer's editor
+        - A check on the pull request
+        - A policy check in the deployment pipeline
+        - A service control policy at the cloud API
+        - A Config rule on the running system
+      why: Early checks are cheap and friendly, and a change made by hand skips them. The last two see every change, wherever it came from.
+    - q: A Config rule with automatic repair closes an open port. Put what happens in order.
+      steps:
+        - Someone opens port 22 to the internet
+        - Config records the new settings of the security group
+        - The rule marks the security group as noncompliant
+        - The repair removes the open port
+      why: This guardrail is detective. The port was open from the first step to the last, and a preventive rule would have left no gap.
+  terminal:
+    - q: Scan the infrastructure code in the folder infra with Checkov.
+      accept: ["checkov -d infra", "checkov -d infra/", "checkov -d ./infra", "checkov -d ./infra/"]
+      extra: ["--quiet", "--compact", "--framework"]
+      hint: "The tool is checkov. One option, short for directory, takes the folder."
+      output: |
+        Passed checks: 41, Failed checks: 1, Skipped checks: 0
+
+        Check: CKV_AWS_24: "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22"
+                FAILED for resource: aws_security_group.app
+                File: /network.tf:12-21
+      why: "The author hears about it before anything is deployed. A change made by hand in the console never passes through this check, so keep a late one as well."
+    - q: Show which resources the Config rule restricted-ssh has checked, and the result for each.
+      accept: ["aws configservice get-compliance-details-by-config-rule --config-rule-name restricted-ssh"]
+      extra: ["--compliance-types", "--max-items", "--no-paginate"]
+      hint: "The service is configservice. The command is get-compliance-details-by-config-rule, and it needs the name of the rule."
+      output: |
+        {
+            "EvaluationResults": [
+                {
+                    "EvaluationResultIdentifier": {
+                        "EvaluationResultQualifier": {
+                            "ConfigRuleName": "restricted-ssh",
+                            "ResourceType": "AWS::EC2::SecurityGroup",
+                            "ResourceId": "sg-0a1b2c3d"
+                        }
+                    },
+                    "ComplianceType": "NON_COMPLIANT"
+                }
+            ]
+        }
+      why: "Config looks at what really exists, so it finds this group even if it never went through a pipeline. It noticed the open port and did not stop it."
+
+architecture.tradeoffs:
+  order:
+    - q: The same critical flaw is on four servers. Put them in order of risk, highest first.
+      steps:
+        - A server open to the internet, with customer data
+        - A server on the internal network, with the same customer data
+        - A server on the internal network, with made-up test data
+        - A server with made-up test data that is switched off
+      why: The scanner gives all four the same severity. Who can reach the server, and what they would get there, makes the difference.
+    - q: A team wants to launch with a known problem. Put the way to a sound decision in order.
+      steps:
+        - Work out what could happen and how likely it is
+        - Draw up options, each with its price and the risk that is left
+        - Recommend one of the options
+        - The person who answers for the damage chooses
+        - Write down the choice, with a name and a date to look again
+      why: You make the choice clear, and the owner of the risk makes it. Without the record, it is a risk nobody knows they accepted.
