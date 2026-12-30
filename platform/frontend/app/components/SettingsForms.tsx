@@ -15,6 +15,8 @@ export async function send(path: string, method: string, body?: object) {
     method,
     headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
+  }).catch(() => {
+    throw new Error("Tetra is not answering. Check that it is running and try again.");
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail ?? "That could not be saved.");

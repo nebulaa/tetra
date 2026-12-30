@@ -61,6 +61,7 @@ export function ChoiceCard({ card, busy, mark, answer, timed }: CardProps<"choic
             >
               {option}
               <span aria-hidden="true" className={`ml-auto w-4 shrink-0 text-right ${good ? "text-emerald-400" : "text-red-400"}`}>{good ? "✓" : bad ? "✗" : ""}</span>
+              {(good || bad) && <span className="sr-only">{good ? "Correct answer" : "Your answer"}</span>}
             </button>
           );
         })}
@@ -159,6 +160,7 @@ export function TerminalCard({ card, busy, mark, answer }: CardProps<"terminal">
   const [typed, setTyped] = useState<string[]>([]);
   /** Where the up arrow has got to. One past the end is a new line. */
   const [at, setAt] = useState(0);
+  const draft = useRef("");
   const [hint, setHint] = useState("");
   const [showHint, setShowHint] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -193,8 +195,10 @@ export function TerminalCard({ card, busy, mark, answer }: CardProps<"terminal">
 
   function recall(step: number) {
     const next = Math.min(typed.length, Math.max(0, at + step));
+    if (next === at) return;
+    if (at === typed.length) draft.current = text;
     setAt(next);
-    setText(typed[next] ?? "");
+    setText(typed[next] ?? draft.current);
   }
 
   const prompt = <span aria-hidden="true" className="select-none text-emerald-400">$ </span>;
@@ -261,10 +265,13 @@ export function ExplainCard({ card, busy, mark, answer }: CardProps<"explain">) 
   const [reading, setReading] = useState(true);
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
+  const passage = useRef<HTMLDivElement>(null);
+  const reread = useRef(false);
   const speech = useSpeechToText((phrase) => setText((current) => (current ? `${current} ${phrase}` : phrase)));
 
   useEffect(() => {
     if (!reading) box.current?.focus();
+    else if (reread.current) passage.current?.focus();
   }, [reading]);
 
   function submit(value: string) {
@@ -275,7 +282,7 @@ export function ExplainCard({ card, busy, mark, answer }: CardProps<"explain">) 
   if (reading) {
     return (
       <div>
-        <div className="panel max-h-[50vh] overflow-y-auto p-5" tabIndex={0} role="region" aria-label="Passage">
+        <div ref={passage} className="panel max-h-[50vh] overflow-y-auto p-5" tabIndex={0} role="region" aria-label="Passage">
           <div className="md" dangerouslySetInnerHTML={{ __html: mdToHtml(card.passage) }} />
         </div>
         <button type="button" onClick={() => setReading(false)} className="btn-primary mt-5">I've read it</button>
@@ -317,7 +324,7 @@ export function ExplainCard({ card, busy, mark, answer }: CardProps<"explain">) 
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button type="submit" title="Ctrl+Enter" disabled={busy || !text.trim()} className="btn-primary">{busy ? "Reading…" : "Check"}</button>
           {busy && text.trim() && <span role="status" className="text-sm text-neutral-500">Your AI model has 20 seconds.</span>}
-          <button type="button" onClick={() => setReading(true)} disabled={busy} className="btn-quiet">Read again</button>
+          <button type="button" onClick={() => { reread.current = true; setReading(true); }} disabled={busy} className="btn-quiet">Read again</button>
           <button type="button" onClick={() => submit("")} disabled={busy} className="btn-quiet">Show me</button>
           <DictateButton speech={speech} disabled={busy} />
         </div>

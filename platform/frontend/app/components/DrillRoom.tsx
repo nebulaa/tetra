@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { CardMark, Drill, DrillCard, DrillEnd } from "../lib/types";
 import { ChoiceCard, ExplainCard, OrderCard, TerminalCard } from "./DrillCards";
 import { send } from "./SettingsForms";
@@ -36,6 +36,14 @@ export default function DrillRoom({ initial, practise, canTest }: Props) {
   const [timed, setTimed] = useState(true);
   const heading = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
+  const compared = useRef<HTMLParagraphElement>(null);
+  const endHeading = useRef<HTMLHeadingElement>(null);
+  /** Moves focus to the new card. The first card of the page leaves it alone. */
+  const moved = useRef(false);
+  const settledAt = useRef(0);
+  const shownAt = useRef(0);
+  /** What was used to answer. Sending disables it, which drops focus. */
+  const used = useRef<HTMLElement | null>(null);
 
   const card = pile[at];
   const total = drill.cards.length;
@@ -46,11 +54,24 @@ export default function DrillRoom({ initial, practise, canTest }: Props) {
 
   useEffect(() => setTimed(localStorage.getItem(TIMER_KEY) !== "off"), []);
   useEffect(() => {
-    if (at > 0) heading.current?.focus();
-  }, [at]);
+    shownAt.current = Date.now();
+    if (moved.current) heading.current?.focus();
+  }, [at, drill]);
   useEffect(() => {
-    if (settled) next.current?.focus();
+    if (!settled) return;
+    settledAt.current = Date.now();
+    next.current?.focus();
   }, [settled]);
+  useEffect(() => {
+    if (error && !busy) used.current?.focus();
+  }, [error, busy]);
+  const comparing = Boolean(mark) && !settled;
+  useEffect(() => {
+    if (comparing) compared.current?.focus();
+  }, [comparing]);
+  useEffect(() => {
+    if (end) endHeading.current?.focus();
+  }, [end]);
 
   function switchTimer() {
     localStorage.setItem(TIMER_KEY, timed ? "off" : "on");
@@ -58,6 +79,7 @@ export default function DrillRoom({ initial, practise, canTest }: Props) {
   }
 
   async function answer(body: { text?: string; steps?: string[] }): Promise<CardMark | null> {
+    used.current = document.activeElement as HTMLElement | null;
     setBusy(true);
     setError("");
     try {
@@ -85,11 +107,14 @@ export default function DrillRoom({ initial, practise, canTest }: Props) {
 
   /** With no model to judge an answer, the learner says how it compares. */
   function compare(result: "right" | "partly") {
-    setMark({ ...mark!, result });
+    setMark({ ...mark!, result, say: "" });
     settle(result);
   }
 
   async function go() {
+    // A second Enter meant for the command would skip the explanation.
+    if (Date.now() - settledAt.current < 400) return;
+    moved.current = true;
     if (at + 1 < pile.length) {
       setMark(null);
       setError("");
@@ -127,13 +152,20 @@ export default function DrillRoom({ initial, practise, canTest }: Props) {
     }
   }
 
+  /** The second click of a double-click on Continue lands on the next card, where it could answer it. */
+  function dropStray(e: MouseEvent) {
+    if (e.detail < 2 || Date.now() - shownAt.current > 600) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
   if (end) {
     const right = first.filter(Boolean).length;
     const { days_this_week: days, days_needed: needed, weeks } = end.streak;
     return (
-      <section role="status" className="py-10 text-center">
+      <section className="py-10 text-center">
         <p className="text-sm text-neutral-500">{drill.title}</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-emerald-300">{right === total ? "Flawless" : "Drill done"}</h1>
+        <h1 ref={endHeading} tabIndex={-1} className="mt-2 text-3xl font-semibold tracking-tight text-emerald-300 outline-none">{right === total ? "Flawless" : "Drill done"}</h1>
         <dl className="mx-auto mt-8 grid max-w-md grid-cols-3 gap-3">
           {[
             ["First try", `${right}/${total}`],
@@ -170,12 +202,12 @@ export default function DrillRoom({ initial, practise, canTest }: Props) {
         <span className="w-20 whitespace-nowrap text-right text-sm tabular-nums text-amber-400">{run >= 2 && `${run} in a row`}</span>
       </header>
 
-      <section key={at} className="mt-8">
+      <section key={at} onClickCapture={dropStray} className="mt-8">
         <div className="flex items-center justify-between gap-4 text-sm text-neutral-500">
           <p>{KIND[card.kind]}{again && <span className="ml-2 text-amber-300">Once more</span>}</p>
           {card.kind === "choice" && !mark && <button type="button" onClick={switchTimer} className="hover:text-neutral-200">{timed ? "Turn timer off" : "Turn timer on"}</button>}
         </div>
-        <h1 ref={heading} tabIndex={-1} className="mb-6 mt-2 text-xl font-semibold leading-8 text-neutral-100 outline-none">{card.q}</h1>
+        <h1 ref={heading} tabIndex={-1} className="mb-6 mt-2 break-words text-xl font-semibold leading-8 text-neutral-100 outline-none">{card.q}</h1>
 
         {card.kind === "choice" && <ChoiceCard card={card} timed={timed} {...props} />}
         {card.kind === "order" && <OrderCard card={card} {...props} />}
@@ -187,7 +219,7 @@ export default function DrillRoom({ initial, practise, canTest }: Props) {
         {mark && !settled && (
           <div className="panel mt-6 p-5">
             {mark.say && <p className="mb-3 text-sm text-amber-300">{mark.say}</p>}
-            <p className="text-neutral-200">Did yours make the same point?</p>
+            <p ref={compared} tabIndex={-1} className="text-neutral-200 outline-none">Did yours make the same point?</p>
             <div className="mt-4 flex gap-3">
               <button type="button" onClick={() => compare("right")} className="btn-primary">Yes</button>
               <button type="button" onClick={() => compare("partly")} className="btn-quiet">Not fully</button>

@@ -16,7 +16,7 @@ MAX_LINE = 300
 
 # Options whose value is attached or comes next, as in `-n 20`, `-n20` and `-H "a: b"`. See also _valued.
 _VALUED = {
-    "base64": "w", "checkov": "dfc", "conftest": "po", "curl": "HXoduAm", "cut": "dfc", "dig": "tp", "gh": "Rqfb", "gitleaks": "sr",
+    "base64": "w", "checkov": "dfc", "conftest": "po", "curl": "HXoduAmb", "cut": "dfc", "dig": "tp", "gh": "Rqfb", "gitleaks": "sr",
     "grep": "emABC", "grype": "of", "head": "nc", "kubectl": "nolfc", "kyverno": "r", "modelscan": "p", "opa": "di", "pip": "ri",
     "pip-audit": "r", "semgrep": "c", "shasum": "a", "sort": "kt", "syft": "o", "tail": "nc", "trivy": "sfo",
 }
@@ -26,7 +26,7 @@ _LONG = {
     "conftest": {"policy": "p", "output": "o"},
     "curl": {
         "include": "i", "show-headers": "i", "header": "H", "verbose": "v", "silent": "s", "show-error": "S", "request": "X",
-        "output": "o", "location": "L", "head": "I", "data": "d", "user": "u", "max-time": "m", "insecure": "k",
+        "output": "o", "location": "L", "head": "I", "data": "d", "user": "u", "max-time": "m", "insecure": "k", "cookie": "b",
     },
     "cut": {"delimiter": "d", "fields": "f"},
     "docker": {
@@ -69,7 +69,7 @@ _TAKES = {
     "checkov": {"framework", "skip-check"},
     "cosign": {"key", "certificate-identity", "certificate-identity-regexp", "certificate-oidc-issuer", "type", "predicate", "bundle", "signature", "certificate"},
     "docker": {"cap-drop", "cap-add", "security-opt", "network", "name", "pids-limit", "cpus", "platform", "entrypoint", "tmpfs", "secret", "runtime", "since", "tail", "filter"},
-    "garak": {"target_type", "target_name", "model_type", "model_name", "probes"},
+    "garak": {"spec", "target_type", "target_name", "model_type", "model_name", "probes"},
     "gh": {"json", "method"},
     "git": {"since", "until", "author", "format", "pretty", "diff-filter"},
     "hf": {"revision", "include", "exclude", "local-dir"},
@@ -126,9 +126,9 @@ def parse(line: str) -> list[dict]:
 
 def _joined(commands: list[dict]) -> list[dict]:
     """`grep x < file` and `cat file | grep x` both read the file, like `grep x file`."""
-    if len(commands) == 3 and commands[1]["program"] == "<" and not commands[2]["options"] and not commands[2]["args"]:
+    if len(commands) >= 3 and commands[1]["program"] == "<" and not commands[2]["options"] and not commands[2]["args"]:
         commands[0]["args"].append(commands[2]["program"].removeprefix("./"))
-        return commands[:1]
+        return commands[:1] + commands[3:]
     if len(commands) >= 3 and commands[1]["program"] == "|" and commands[0]["program"] == "cat":
         cat, reader = commands[0], commands[2]
         if len(cat["args"]) == 1 and not cat["options"] and reader["program"] in ("grep", "base64", "tail", "head", "jq", "cut", "sort", "wc"):
@@ -143,7 +143,7 @@ def _valued(program: str, words: list[str]) -> str:
     if program == "git":
         return "SGn" if subcommand == "log" else "m"
     if program == "docker":
-        return {"run": "uvempw", "exec": "uew", "build": "tf"}.get(subcommand, "fn")
+        return {"run": "uvempw", "exec": "uew", "build": "tf", "network": ""}.get(subcommand, "fn")
     return _VALUED.get(program, "")
 
 
@@ -178,7 +178,7 @@ def _command(words: list[str]) -> dict:
         elif program == "aws" and word.startswith("--"):
             name, given, value = word.partition("=")
             values = [value] if given else []
-            while not given and name[2:] not in _AWS_ALONE and rest and not rest[0].startswith("--"):
+            while not given and name[2:] not in _AWS_ALONE and rest and not rest[0].startswith("--") and not (values and name in _HARMLESS["aws"]):
                 values.append(rest.pop(0))
             options.add(" ".join([name, *values]))
         elif program == "openssl":
@@ -202,7 +202,7 @@ def _command(words: list[str]) -> dict:
         else:
             for at, letter in enumerate(word[1:], start=2):
                 if letter in valued:
-                    option(letter, word[at:] or (rest.pop(0) if rest else ""))
+                    option(letter, word[at:].removeprefix("=" if program == "kubectl" else "") or (rest.pop(0) if rest else ""))
                     break
                 option(letter)
     return {"program": program, "options": options, "args": _args(program, args)}
@@ -212,6 +212,8 @@ def _value(program: str, letter: str, value: str) -> str:
     if program == "curl" and letter == "H":
         name, _, content = value.partition(":")
         return f"{name.strip().lower()}: {content.strip()}"
+    if value.startswith("./"):
+        value = value[2:] or "."
     # HIGH,CRITICAL asks for the same as CRITICAL,HIGH.
     return ",".join(sorted(value.split(","))) if program == "trivy" else value
 

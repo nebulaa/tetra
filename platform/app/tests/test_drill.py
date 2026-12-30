@@ -19,7 +19,7 @@ from ai.providers import AIDeclined, MockProvider
 client = TestClient(main.app)
 TOPIC = "foundations.basics.linux-git-http"
 LATER = "foundations.systems.networking"
-PLAIN = "cloud.iam.policy-evaluation"  # no written cards
+PLAIN = "cloud.iam.policy-evaluation"
 
 
 @pytest.mark.parametrize(
@@ -95,6 +95,11 @@ def test_real_variants_of_the_foundations_commands():
         ("aws s3api get-bucket-policy --region eu-west-1 --bucket=logs", "aws s3api get-bucket-policy --bucket logs", True),
         ("aws ec2 describe-instances --instance-ids i-1 i-2 --output json", "aws ec2 describe-instances --instance-ids i-1 i-2", True),
         ("aws s3api get-bucket-policy --bucket other", "aws s3api get-bucket-policy --bucket logs", False),
+        ("aws --profile prod iam list-users", "aws iam list-users", True),
+        ("kubectl get pods -n=shop", "kubectl get pods -n shop", True),
+        ("sort < a.txt | uniq -c", "sort a.txt | uniq -c", True),
+        ("curl https://x.test -b sid=1", "curl --cookie sid=1 https://x.test", True),
+        ("conftest test -p ./policy plan.json", "conftest test --policy policy plan.json", True),
         ("kubectl get po --namespace=shop -o yaml", "kubectl -n shop get pods --output yaml", True),
         ("kubectl get pods -n other", "kubectl get pods -n shop", False),
         ("docker run --cap-drop=ALL --user 1000 --rm app", "docker run --rm -u 1000 --cap-drop ALL app", True),
@@ -137,7 +142,8 @@ def test_every_curriculum_topic_has_a_drill():
         kinds = [card["kind"] for card in dealt["cards"]]
         assert kinds.count("explain") == 1 and kinds.count("choice") >= 3, topic["id"]
         assert all(card.get("passage", "x") for card in dealt["cards"])
-    assert {t["id"] for t in content.all_topics() if t["id"].startswith("foundations.")} == set(drill.WRITTEN)
+    assert {t["id"] for t in content.all_topics()} == set(drill.WRITTEN)
+    assert all(piles["order"] for piles in drill.WRITTEN.values())
 
 
 def test_a_deal_mixes_kinds_and_brings_back_earlier_topics():
