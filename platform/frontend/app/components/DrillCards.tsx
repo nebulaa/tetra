@@ -316,6 +316,7 @@ export function ExplainCard({ card, busy, mark, answer }: CardProps<"explain">) 
       {!mark && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button type="submit" title="Ctrl+Enter" disabled={busy || !text.trim()} className="btn-primary">{busy ? "Reading…" : "Check"}</button>
+          {busy && text.trim() && <span role="status" className="text-sm text-neutral-500">Your AI model has 20 seconds.</span>}
           <button type="button" onClick={() => setReading(true)} disabled={busy} className="btn-quiet">Read again</button>
           <button type="button" onClick={() => submit("")} disabled={busy} className="btn-quiet">Show me</button>
           <DictateButton speech={speech} disabled={busy} />

@@ -15,6 +15,7 @@ Nothing here checks a topic off. Finishing pays a little XP, once a day for each
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import random
@@ -36,6 +37,8 @@ MIN_STEPS, MAX_STEPS = 3, 7
 MAX_TEXT = 2000
 CHOICE_SECONDS = 20
 CHOICES = 4
+# A drill is quick. A model that takes longer than this to mark an answer is left out of it.
+MODEL_SECONDS = 20
 # Of the choices, how many come from earlier topics when there are any. Mixing old with new makes both last.
 EARLIER = 2
 # How much of an answer's wording a passage must contain before its question is asked.
@@ -241,7 +244,10 @@ async def _explained(topic: dict, check: dict, text: str, provider: Provider | N
         return {"result": "wrong", "say": "", "answer": check["a"]}
     if provider is not None:
         try:
-            return {**await tutor.mark_words(provider, topic, check, text), "answer": check["a"]}
+            marked = await asyncio.wait_for(tutor.mark_words(provider, topic, check, text), MODEL_SECONDS)
+            return {**marked, "answer": check["a"]}
+        except asyncio.TimeoutError:
+            return {"result": None, "say": "Your AI model is not answering right now. Compare your answer yourself.", "answer": check["a"]}
         except AIDeclined as exc:
             raise DrillError(str(exc), 422) from exc
         except AIError as exc:

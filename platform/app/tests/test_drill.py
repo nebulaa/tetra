@@ -1,3 +1,4 @@
+import asyncio
 import json
 import random
 
@@ -124,6 +125,16 @@ async def test_own_words_without_a_usable_model_are_compared_by_the_learner():
     assert await drill.mark(TOPIC, "explain", 0, "words", [], None) == {"result": None, "say": "", "answer": answer}
     broken = await drill.mark(TOPIC, "explain", 0, "words", [], MockProvider(['{"result": "great"}']))
     assert broken["result"] is None and broken["answer"] == answer
+
+
+async def test_a_model_that_hangs_does_not_hold_up_the_drill(monkeypatch):
+    class Hangs(MockProvider):
+        async def chat(self, *args, **kwargs):
+            await asyncio.sleep(60)
+
+    monkeypatch.setattr(drill, "MODEL_SECONDS", 0.05)
+    reply = await asyncio.wait_for(drill.mark(TOPIC, "explain", 0, "words", [], Hangs()), 5)
+    assert reply["result"] is None and "not answering" in reply["say"] and reply["answer"]
 
 
 async def test_a_declined_answer_can_be_reworded():
