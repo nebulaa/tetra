@@ -81,7 +81,7 @@ AI_PROVIDER=anthropic AI_API_KEY=sk-ant-... ./tetra
 - **XP.** A test is worth its base XP times your average score times the multiplier. Replaying pays only the improvement over your best result.
 - **Practice.** Your tutor teaches a topic by questioning you. It opens before you have read anything, says plainly when you are wrong and why, and asks a harder question next. You can ask questions back. Nothing is scored, and each idea in the topic turns from shaky to clear as you show you can use it. Practice needs an AI model.
 - **Ask.** **Ask** in the header is a chat where you can ask your tutor about Tetra, a lesson or anything you want to learn. The model is given what Tetra does, the list of tracks and topics with the ones you have passed, and the pages your question is about, but no check answers, rubrics or quick-check files. The conversation is not saved by the app; your browser keeps it until you close the tab. It needs an AI model, and nothing is sent until you press Enter.
-- **Drill.** Five to ten small exercises on a topic, marked at once: multiple choice against a clock you can turn off, steps to put in order, a command to type in a practice terminal that runs nothing, and a passage to read, put away and explain in your own words. A few choices come from earlier topics. What you miss comes back at the end. Finishing pays 10 XP, once a day for each topic, and checks nothing off. With no model, or one that takes more than 20 seconds, you compare your own explanation with a good answer. Ordering and terminal cards exist for Foundations so far.
+- **Drill.** Four to ten small exercises on a topic, marked at once: multiple choice against a clock you can turn off, steps to put in order, a command to type in a practice terminal that runs nothing, and a passage to read, put away and explain in your own words. A few choices come from earlier topics. What you miss comes back at the end. Finishing pays 10 XP, once a day for each topic, and checks nothing off. With no model, or one that takes more than 20 seconds, you compare your own explanation with a good answer. Ordering and terminal cards exist for Foundations so far.
 - **Range.** Break an assistant, on the AI Security page, has a pretend support assistant with fake tools and data. Attack it with a ticket, limit its tools, and attack again. It is optional and earns no XP. An attack makes up to six short requests to your model, and checking your limits makes none.
 - **Pages.** They show little at once. A track is a mind map of its topics (a list on a phone), and a topic folds away its deep dive, checks and links. **Ask** your tutor from the corner of a topic.
 - **Workshop.** Plan your next lesson on any security or technology topic. Your AI model writes it in a few minutes, with practice and a test. Nobody reviews these lessons. They earn XP but are not part of any track.
@@ -115,7 +115,7 @@ Progress is a SQLite file at `platform/progress/progress.db`.
 
 The `AI_*` variables are defaults. Once you save a model on the Settings page, the saved settings win.
 
-A variable typed before `./tetra` applies to that run only. To keep it across restarts and updates, put it in `platform/.env`, which git ignores:
+A variable typed before `./tetra` applies to that run only, except that `./tetra` keeps the port of a Tetra that is already running. To keep it across restarts and updates, put it in `platform/.env`, which git ignores:
 
 ```
 PORT=8090
@@ -206,18 +206,18 @@ Drill cards for a topic, in `content/drills/<track>.yaml`. Every topic has a dri
 basics.linux-git-http:           # module.topic
   order:
     - q: You found a leaked key. Put the response in order.
-      steps: [Replace the key, Check the logs for its use, Move the new key to a secrets manager]   # 3 to 7, in the right order
+      steps: [Replace the key, Check the logs for its use, Review how it leaked]   # 3 to 7, in the right order
       why: The old key is already out, so replacing it comes first.
   terminal:
     - q: List everything in /etc/app, hidden files included, with permissions.
       accept: ["ls -la /etc/app"]  # the first is shown as the answer. The order of options does not matter; list other ways that work
-      extra: ["-h"]                # options that may be added and change nothing that matters
+      extra: ["-h"]                # options that may be added and change nothing that matters. `-n` allows any value
       hint: "ls lists. One option asks for the long format, another for all files."
       output: "..."                # what the pretend terminal prints. Optional
       why: "-l shows permissions and -a shows hidden files."
 ```
 
-Only ask for an order that has one right answer.
+Only ask for an order that has one right answer. Long and short options, `--name=value`, a leading `sudo` or `./` and `cat file | ...` are understood for the programs listed in `app/commands.py`; add a program there before using it in a card.
 
 `app/iam_policy.py` lists the parts of the policy language a Repair can use.
 

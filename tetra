@@ -13,10 +13,11 @@ while [ -L "$self" ]; do
     *) self=$(dirname "$self")/$target ;;
   esac
 done
-home=$(cd "$(dirname "$self")" && pwd)
+home=$(CDPATH="" cd -- "$(dirname "$self")" && pwd)
 # What to call it in messages: the way it was typed.
 me=./tetra
 [ ! -L "$0" ] || me=tetra
+me=${TETRA_ME:-$me} # an update starts this file by its path
 cd "$home/platform"
 
 usage() {
@@ -40,6 +41,7 @@ fail() {
 
 need_docker() {
   command -v docker >/dev/null 2>&1 || fail "Tetra needs Docker. Install Docker Desktop from https://docs.docker.com/get-docker/, start it, and run $me again."
+  command -v curl >/dev/null 2>&1 || fail "Tetra needs curl to see when it is ready. Install curl and run $me again."
   docker compose version >/dev/null 2>&1 || fail "Your Docker has no Compose v2. Update Docker Desktop, or install the docker-compose-plugin package."
   docker info >/dev/null 2>&1 || fail "Docker is installed but not answering. Start Docker Desktop (on Linux: sudo systemctl start docker). On WSL, turn on WSL integration for this distro in Docker Desktop. If it is running, your user may not be allowed to use it."
 }
@@ -51,13 +53,13 @@ running_port() {
 }
 
 taken() {
-  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+  (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null || (exec 3<>"/dev/tcp/::1/$1") 2>/dev/null
 }
 
 # The port asked for, else the one Tetra already uses, else the first free one.
 choose_port() {
   local port=${PORT:-}
-  [ -n "$port" ] || port=$(sed -n 's/^PORT=//p' .env 2>/dev/null | tail -n 1 | tr -d "\"' \r")
+  [ -n "$port" ] || port=$(sed -nE "s/^[[:space:]]*(export[[:space:]]+)?PORT[[:space:]]*[=:][[:space:]]*[\"']?([0-9]+).*/\\2/p" .env 2>/dev/null | tail -n 1)
   [ -n "$port" ] || port=$(running_port)
   if [ -z "$port" ]; then
     port=8080
@@ -107,7 +109,7 @@ start() {
   docker compose up -d --no-build || fail "Tetra did not start. The reason is above. If the port is in use, choose another: PORT=8090 $me"
 
   printf 'Waiting for it to be ready'
-  until curl -fs -o /dev/null --max-time 3 "$url/api/player"; do
+  until curl -fs -o /dev/null --max-time 3 "http://127.0.0.1:$PORT/api/player"; do
     tries=$((tries + 1))
     if [ "$tries" -ge 60 ]; then
       echo
@@ -134,7 +136,7 @@ main() {
     update)
       need_docker
       git pull --ff-only || fail "The update could not be downloaded. The reason is above. Nothing was changed."
-      exec "$home/tetra" start
+      TETRA_ME=$me exec "$home/tetra" start
       ;;
     logs)
       need_docker

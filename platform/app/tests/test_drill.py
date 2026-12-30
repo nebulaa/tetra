@@ -1,6 +1,7 @@
 import asyncio
 import json
 import random
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -43,13 +44,73 @@ def test_the_same_command_can_be_typed_in_many_ways(typed, accepted):
         ("cat /etc/app", "cat is not the command"),
         ("ls /etc/app", "2 options are missing"),
         ("ls -l /etc/app", "An option is missing"),
-        ("ls -lat /etc/app", "-t is not what you need"),
-        ("ls -la /etc", "what you point it at"),
+        ("ls -lat /etc/app", "does not expect -t"),
+        ("ls -la /etc", "what you give it to work on"),
         ("ls -la /etc/app; rm x", "What comes after it"),
     ],
 )
 def test_a_wrong_command_is_told_what_is_off(typed, says):
     assert says in commands.compare(typed, ["ls -la /etc/app"], [])
+
+
+def test_real_variants_of_the_foundations_commands():
+    """Each line was tried by a reviewer. Right ones were refused and broken ones let through before."""
+    cards = {card["accept"][0]: card for piles in drill.WRITTEN.values() for card in piles["terminal"]}
+    right = {
+        "ls -la /etc/app": ["ls --all -l /etc/app", "/bin/ls -la /etc/app", "sudo ls -la /etc/app"],
+        "grep -rn password .": ["grep --recursive --line-number password .", "grep -rn -e password .", "grep -rnw password .", "grep -rn --color password ."],
+        "chmod 600 id_ed25519": ["sudo chmod 600 id_ed25519", "chmod u=rw,og= id_ed25519", "chmod 0600 ./id_ed25519"],
+        "curl -i https://app.acme.example/health": ["curl -i -X GET https://app.acme.example/health", "curl -iL https://app.acme.example/health", "curl --show-headers https://app.acme.example/health"],
+        "ss -tlnp": ["ss --tcp --listening --numeric --processes", "/usr/sbin/ss -tlnp"],
+        "dig app.acme.example": ["dig +short app.acme.example a", "dig -t A app.acme.example.", "dig @1.1.1.1 app.acme.example"],
+        "curl -v https://app.acme.example": ["curl -vvv https://app.acme.example/", "curl -v -o /dev/null https://app.acme.example"],
+        "echo -n hunter2 | base64": ["echo -n hunter2 | base64 -w0"],
+        "grep result=fail auth.log": ["grep -E result=fail auth.log", "grep result=fail < auth.log", "cat ./auth.log | grep result=fail"],
+        "grep -c result=fail auth.log": ["grep --count result=fail auth.log", "cat auth.log | grep result=fail | wc -l"],
+        "tail -f auth.log": ["tail -n 20 -f auth.log", "tail -n0 -f auth.log", "sudo tail -F ./auth.log"],
+    }
+    for first, lines in right.items():
+        for line in lines:
+            assert drill._run(cards[first], line)["result"] == "right", line
+    broken = {
+        "echo -n hunter2 | base64": ["echo hunter2 -n | base64"],
+        "chmod 600 id_ed25519": ["chmod 600 id_ed25519/"],
+        "tail -f auth.log": ["tail -f auth.log/"],
+        "curl -i https://app.acme.example/health": ["curl -i https://app.acme.example/health/"],
+    }
+    for first, lines in broken.items():
+        for line in lines:
+            assert drill._run(cards[first], line).get("retry"), line
+    sums = next(card for card in cards.values() if "shasum -a 256 release.tar.gz" in card["accept"])
+    for line in ("shasum 256 -a release.tar.gz", "openssl -sha256 dgst release.tar.gz"):
+        assert drill._run(sums, line).get("retry"), line
+    header = next(card for card in cards.values() if "Authorization: Bearer wrong" in card["accept"][0])
+    assert drill._run(header, 'curl -isS -H"authorization: Bearer wrong" https://api.acme.example/me')["result"] == "right"
+    assert drill._run(header, 'curl -H -i "Authorization: Bearer wrong" https://api.acme.example/me').get("retry")
+
+
+@pytest.mark.parametrize(
+    ("typed", "accepted", "same"),
+    [
+        ("aws s3api get-bucket-policy --region eu-west-1 --bucket=logs", "aws s3api get-bucket-policy --bucket logs", True),
+        ("aws ec2 describe-instances --instance-ids i-1 i-2 --output json", "aws ec2 describe-instances --instance-ids i-1 i-2", True),
+        ("aws s3api get-bucket-policy --bucket other", "aws s3api get-bucket-policy --bucket logs", False),
+        ("kubectl get po --namespace=shop -o yaml", "kubectl -n shop get pods --output yaml", True),
+        ("kubectl get pods -n other", "kubectl get pods -n shop", False),
+        ("docker run --cap-drop=ALL --user 1000 --rm app", "docker run --rm -u 1000 --cap-drop ALL app", True),
+        ("docker run app --rm", "docker run --rm app", False),
+        ("docker build . -t app:1", "docker build -t app:1 .", True),
+        ("trivy image --severity CRITICAL,HIGH app:1", "trivy image -s HIGH,CRITICAL app:1", True),
+        ("git log --patch -S 'AKIA' --all", "git log -p --all -SAKIA", True),
+        ("git commit -m fix -S", "git commit -S -m fix", True),
+        ("cut -d. -f2 token", "cut -d '.' --fields=2 token", True),
+        ("terraform plan -out=x", "terraform plan -out=x", True),
+        ("terraform plan -tuo=x", "terraform plan -out=x", False),
+        ("cat a.json | jq -r .id", "jq --raw-output .id a.json", True),
+    ],
+)
+def test_the_tools_of_the_other_tracks(typed, accepted, same):
+    assert (commands.compare(typed, [accepted], []) == "") is same
 
 
 def test_word_options_are_not_split_into_letters():
@@ -152,6 +213,16 @@ def test_finishing_pays_once_a_day_for_each_topic_and_checks_nothing_off():
     assert client.post(f"/api/drill/{TOPIC}/finish").json()["xp_awarded"] == 0
     assert client.post(f"/api/drill/{PLAIN}/finish").json()["xp_awarded"] == game.DRILL_XP
     assert db.total_xp() == 2 * game.DRILL_XP and path.checked_off(db.cleared()) == set()
+
+
+def test_finishing_twice_at_once_pays_once():
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(pool.map(lambda _: db.pay_drill(TOPIC, 20), range(16))) == 1
+
+
+def test_a_passage_holds_the_answer_it_is_asked_about():
+    passages = dict(drill._readable(content.find_topic("foundations.systems.cryptography")))
+    assert "signature is made with a private key" in passages[2]
 
 
 def test_answering_counts_as_an_active_day():

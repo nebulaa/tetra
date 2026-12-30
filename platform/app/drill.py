@@ -42,6 +42,11 @@ CHOICES = 4
 MODEL_SECONDS = 20
 # Of the choices, how many come from earlier topics when there are any. Mixing old with new makes both last.
 EARLIER = 2
+_COMMON = frozenset(
+    "the and for with this that these those what how why can you your from into are was not but have has its their they them "
+    "will would about when where which while been being than then also only just more most some such over under after before "
+    "does did done per one two all any our out who whose should could may might must each every other".split()
+)
 # How much of an answer's wording a passage must contain before its question is asked.
 COVERED = 0.45
 # The order cards are dealt in. A kind that has run out is passed over.
@@ -130,19 +135,27 @@ def _shuffled(steps: list[str]) -> list[str]:
 
 
 def _words(text: str) -> set[str]:
-    # The first six letters are enough to match "encrypt" with "encryption".
-    return {word[:6] for word in re.findall(r"[a-z0-9]{4,}", text.lower())}
+    # The first six letters are enough to match "encrypt" with "encryption". Words every sentence has say nothing.
+    return {word[:6] for word in re.findall(r"[a-z0-9]{3,}", text.lower()) if word not in _COMMON}
 
 
 def _passage(topic: dict, check: dict) -> str:
     """What to read before answering a check: the idea closest to it, then the section that covers most of it."""
     wanted = _words(check["a"]) | _words(check["q"])
+    ideas = [idea["idea"] for idea in topic["ideas"]]
+    sections = [topic["summary"], *("## " + part.strip() for part in re.split(r"^## ", topic["explanation"], flags=re.M)[1:])]
 
     def closest(texts: list[str]) -> str:
-        return max(texts, key=lambda text: len(wanted & _words(text)), default="")
+        found = [_words(text) for text in texts]
 
-    sections = ["## " + part.strip() for part in re.split(r"^## ", topic["explanation"], flags=re.M)[1:]]
-    return "\n\n".join(filter(None, [closest([idea["idea"] for idea in topic["ideas"]]), closest([topic["summary"], *sections])]))
+        def fit(at: int) -> tuple[float, float]:
+            # A word few of the texts have says more about which one is meant. Among equals, the shorter one.
+            shared = wanted & found[at]
+            return sum(1 / sum(word in words for words in found) for word in shared), -len(texts[at])
+
+        return texts[max(range(len(texts)), key=fit)] if texts else ""
+
+    return "\n\n".join(filter(None, [closest(ideas), closest(sections)]))
 
 
 def _readable(topic: dict) -> list[tuple[int, str]]:
@@ -261,6 +274,5 @@ async def _explained(topic: dict, check: dict, text: str, provider: Provider | N
 def finish(topic_id: str) -> dict:
     """XP for showing up, the first time each day for each topic."""
     _topic(topic_id)
-    earned = 0 if db.drilled_today(topic_id) else game.DRILL_XP
-    db.add_xp(earned, db.DRILL, topic_id)
+    earned = game.DRILL_XP if db.pay_drill(topic_id, game.DRILL_XP) else 0
     return {"xp_awarded": earned, "streak": game.streak(db.active_days(), db.now().date())}

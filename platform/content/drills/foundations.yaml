@@ -7,7 +7,6 @@ basics.linux-git-http:
       steps:
         - Replace the password at the database
         - Check the database logs for use of the old password
-        - Move the new password into a secrets manager
         - Turn on secret scanning so the next one is caught before a push
       why: Replacing the password comes first because the old one is already out. Everything after that limits the damage and stops a repeat.
     - q: You are testing whether an endpoint checks who is calling. Put the requests in order, from no proof to full proof.
@@ -20,7 +19,7 @@ basics.linux-git-http:
   terminal:
     - q: List everything in /etc/app, hidden files included, with owners and permissions.
       accept: ["ls -la /etc/app"]
-      extra: ["-h"]
+      extra: ["-h", "-F"]
       hint: "ls lists. One option asks for the long format, another for all files."
       output: |
         total 16
@@ -30,20 +29,20 @@ basics.linux-git-http:
         -rw-r--r--  1 app  app   640 Mar  2 09:10 config.yaml
       why: "-l shows permissions and -a shows hidden files. Here .env can be read by everyone, which is a finding."
     - q: Search every file under the current folder for the word password, and show line numbers.
-      accept: ['grep -rn password .', 'grep -rn password', 'grep -Rn password .', 'grep -Rn password']
-      extra: ["-i", "-I"]
+      accept: ["grep -rn password .", "grep -rn password", "grep -Rn password .", "grep -Rn password"]
+      extra: ["-i", "-I", "-w", "-E", "-F", "-H", "-s"]
       hint: "grep searches text. You need one option to go into folders and one for line numbers."
       output: |
         ./config.yaml:14:  password: changeme
         ./docs/setup.md:8:Ask the team lead for the password.
       why: "-r goes into folders and -n gives line numbers. It is a quick first look, not a full secret scan."
     - q: Make the private key id_ed25519 readable and writable by its owner only.
-      accept: ["chmod 600 id_ed25519", "chmod u=rw,go= id_ed25519", "chmod 0600 id_ed25519", "chmod 600 ./id_ed25519"]
+      accept: ["chmod 600 id_ed25519", "chmod u=rw,go= id_ed25519", "chmod 0600 id_ed25519", "chmod u=rw,g=,o= id_ed25519", "chmod u=rw,og= id_ed25519"]
       hint: "chmod takes three digits: owner, group, everyone. Read is 4 and write is 2."
       why: "6 is read plus write for the owner, and 0 is nothing for the group and everyone else."
     - q: Request https://app.acme.example/health and show the response headers with the body.
-      accept: ["curl -i https://app.acme.example/health", "curl --include https://app.acme.example/health"]
-      extra: ["-s", "-S"]
+      accept: ["curl -i https://app.acme.example/health"]
+      extra: ["-s", "-S", "-L", "-X GET"]
       hint: "curl makes the request. The option you need is short for include."
       output: |
         HTTP/2 200
@@ -64,8 +63,7 @@ basics.threat-modeling:
       why: You cannot ask what goes wrong until everyone agrees on what is being built.
     - q: You are modeling a new photo upload. Put the work in order.
       steps:
-        - Name what is worth protecting
-        - Draw the components and the data moving between them
+        - Name what is worth protecting and draw how data moves
         - Mark where data crosses a trust boundary
         - Ask the STRIDE questions about each crossing
         - Decide what to do about each threat and give it an owner
@@ -102,12 +100,11 @@ systems.networking:
       steps:
         - Refuse all incoming connections by default
         - Allow only the application servers to reach the database port
-        - Check from the application that it can connect
-        - Check from elsewhere that you cannot
+        - Check that the application can connect and nothing else can
       why: Start closed and open what is needed. The last check matters, because a rule nobody tested may not be doing anything.
   terminal:
     - q: Show the TCP ports this machine is listening on, as numbers, with the process behind each.
-      accept: ["ss -tlnp", "sudo ss -tlnp", "netstat -tlnp", "sudo netstat -tlnp"]
+      accept: ["ss -tlnp", "netstat -tlnp"]
       hint: "ss shows sockets. Four letters: tcp, listening, numeric, process."
       output: |
         State   Recv-Q  Send-Q  Local Address:Port  Peer Address:Port  Process
@@ -115,14 +112,14 @@ systems.networking:
         LISTEN  0       244         127.0.0.1:5432       0.0.0.0:*     users:(("postgres",pid=901,fd=5))
       why: "The address matters as much as the port. 0.0.0.0 accepts connections from any network, and 127.0.0.1 only from this machine."
     - q: Look up the address behind app.acme.example.
-      accept: ["dig app.acme.example", "dig +short app.acme.example", "dig app.acme.example +short", "dig app.acme.example A", "dig A app.acme.example", "nslookup app.acme.example", "host app.acme.example"]
+      accept: ["dig app.acme.example", "dig app.acme.example A", "nslookup app.acme.example", "host app.acme.example"]
       hint: "Three letters, and what you do in a garden."
       output: |
         app.acme.example.  300  IN  A  203.0.113.20
       why: "dig asks DNS and shows the record. The 300 is how many seconds the answer may be cached."
     - q: Connect to https://app.acme.example and watch the name lookup and the TLS handshake.
-      accept: ["curl -v https://app.acme.example", "curl --verbose https://app.acme.example"]
-      extra: ["-s", "-I", "-i"]
+      accept: ["curl -v https://app.acme.example"]
+      extra: ["-s", "-S", "-I", "-i", "-L", "-o /dev/null"]
       hint: "curl again, with the option for verbose."
       output: |
         * Host app.acme.example:443 was resolved.
@@ -140,31 +137,30 @@ systems.cryptography:
         - Generate a random salt
         - Run the password and the salt through Argon2id
         - Store the salt and the hash
-        - Forget the password
       why: The salt has to exist before the hash is made, and the password itself is never written down.
     - q: A team publishes a signed release. Put the steps in order.
       steps:
         - The team signs the file with its private key
-        - The user downloads the file and the signature
-        - The user gets the team's public key from a source they trust
+        - The user gets the file, the signature and a public key they trust
         - The user verifies the signature with the public key
         - The user installs the file
       why: The check only means something if the public key came from somewhere you trust, and if it happens before you install.
   terminal:
     - q: Print hunter2 without a newline and encode it as Base64.
       accept: ["echo -n hunter2 | base64", "printf hunter2 | base64", "printf %s hunter2 | base64"]
+      extra: ["-w 0"]
       hint: "echo adds a newline unless you tell it not to. Then pipe into the encoder."
       output: |
         aHVudGVyMg==
       why: "Without -n the newline would be encoded as well. Nothing is hidden here: it only looks different."
     - q: Someone says aHVudGVyMg== is encrypted. Print it without a newline and decode it.
-      accept: ["echo -n aHVudGVyMg== | base64 -d", "echo aHVudGVyMg== | base64 -d", "echo aHVudGVyMg== | base64 --decode", "echo -n aHVudGVyMg== | base64 --decode", "printf aHVudGVyMg== | base64 -d", "base64 -d <<< aHVudGVyMg=="]
+      accept: ["echo -n aHVudGVyMg== | base64 -d", "echo aHVudGVyMg== | base64 -d", "echo aHVudGVyMg== | base64 -D", "printf aHVudGVyMg== | base64 -d", "printf %s aHVudGVyMg== | base64 -d", "base64 -d <<< aHVudGVyMg=="]
       hint: "The same pipe as encoding, with one option on base64 to go the other way."
       output: |
         hunter2
       why: "It came back without a key, so it was encoding and not encryption."
     - q: Compute the SHA-256 fingerprint of release.tar.gz.
-      accept: ["sha256sum release.tar.gz", "shasum -a 256 release.tar.gz", "openssl dgst -sha256 release.tar.gz", "openssl sha256 release.tar.gz", "sha256sum ./release.tar.gz"]
+      accept: ["sha256sum release.tar.gz", "shasum -a 256 release.tar.gz", "openssl dgst -sha256 release.tar.gz", "openssl sha256 release.tar.gz"]
       hint: "The command is the name of the hash followed by sum."
       output: |
         9f2c4b7d10a35e8866f1c0d27be94a5312c8e07fa6b34d915e20c7718ab6f3d4  release.tar.gz
@@ -190,8 +186,8 @@ systems.authentication:
       why: You type your password only at the provider. The app never sees it and gets only the access you approved.
   terminal:
     - q: 'Call https://api.acme.example/me with the header "Authorization: Bearer wrong" and show the response headers.'
-      accept: ['curl -i -H "Authorization: Bearer wrong" https://api.acme.example/me', 'curl -i https://api.acme.example/me -H "Authorization: Bearer wrong"']
-      extra: ["-s"]
+      accept: ['curl -i -H "Authorization: Bearer wrong" https://api.acme.example/me']
+      extra: ["-s", "-S", "-L", "-X GET"]
       hint: "curl with one option to include headers in the output, and a capital letter to send a header. Quote the header."
       output: |
         HTTP/2 401
@@ -219,13 +215,12 @@ practice.vulnerabilities-and-risk:
 
 practice.logging-and-response:
   order:
-    - q: An access key is being used by a stranger. Put the response in order.
+    - q: An alert suggests that a stranger is using one of your access keys. Put the response in order.
       steps:
-        - Confirm it is real and find out how far it goes
+        - Confirm that the alert is real
         - Revoke the key
         - Save the logs and a copy of the affected machine
         - Remove the cause and restore from a known good state
-        - Tell the people who must be told
         - Review what happened without blame
       why: Contain early and keep evidence before cleaning up, because rebuilding the machine destroys what you need to understand it.
     - q: Put these log events in the order that tells the story of a break-in.
@@ -237,8 +232,8 @@ practice.logging-and-response:
       why: A run of failures followed by a success is the alert worth having. By the last line the attacker is hiding.
   terminal:
     - q: Show the lines in auth.log that contain result=fail.
-      accept: ["grep result=fail auth.log", "cat auth.log | grep result=fail", "grep result=fail ./auth.log"]
-      extra: ["-n", "-i", "-F"]
+      accept: ["grep result=fail auth.log"]
+      extra: ["-n", "-i", "-F", "-E", "-w"]
       hint: "grep takes the text first and the file second."
       output: |
         2026-03-02T09:14:07Z user=4821 action=login result=fail source=203.0.113.7
@@ -246,14 +241,15 @@ practice.logging-and-response:
         2026-03-02T09:14:09Z user=4821 action=login result=fail source=203.0.113.7
       why: "Three failures in three seconds from one address looks like a script, not a person."
     - q: Count the lines in auth.log that contain result=fail.
-      accept: ["grep -c result=fail auth.log", "grep result=fail auth.log | wc -l", "cat auth.log | grep -c result=fail", "grep -c result=fail ./auth.log"]
-      extra: ["-i", "-F"]
+      accept: ["grep -c result=fail auth.log", "grep result=fail auth.log | wc -l"]
+      extra: ["-i", "-F", "-E", "-w"]
       hint: "grep can count for you, with one letter."
       output: |
         214
       why: "-c counts matching lines. The number tells you whether to worry before you read any of them."
     - q: Follow auth.log and print new lines as they arrive.
-      accept: ["tail -f auth.log", "tail -F auth.log", "tail --follow auth.log", "tail -f ./auth.log", "less +F auth.log"]
+      accept: ["tail -f auth.log", "tail -F auth.log", "less +F auth.log"]
+      extra: ["-n"]
       hint: "The command shows the end of a file. The option is short for follow."
       output: |
         2026-03-02T09:21:44Z user=4821 action=login result=success source=203.0.113.7
