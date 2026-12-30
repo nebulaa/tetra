@@ -1,7 +1,14 @@
 """Guards for what a crafted request or file could otherwise do."""
 
 import io
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import threading
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -88,3 +95,52 @@ def test_clearing_a_key_removes_it_from_the_file():
     ai.save_settings("openai", "m", "", "sk-secret")
     ai.save_settings("openai", "m", "", "")
     assert "sk-secret" not in (keystore.SECRETS_DIR / "secrets.json").read_text()
+
+
+def test_an_erase_that_failed_is_finished_on_the_next_start(monkeypatch):
+    db.set_setting("ai", {"provider": "google", "model": "g", "base_url": "", "api_key": "sk-old"})
+    compact, calls = db.compact, []
+
+    def fails():
+        raise sqlite3.OperationalError("disk full")
+
+    monkeypatch.setattr(db, "compact", fails)
+    with pytest.raises(sqlite3.OperationalError):
+        keystore.move_out_of_database()
+    monkeypatch.setattr(db, "compact", lambda: (calls.append(1), compact()))
+    keystore.move_out_of_database()
+    keystore.move_out_of_database()
+    assert calls == [1], "retried once, then not again"
+    assert ai.load_settings()["api_key"] == "sk-old"
+
+
+def test_saving_two_secrets_at_once_keeps_both():
+    for n in range(50):
+        gate = threading.Barrier(2)
+        threads = [threading.Thread(target=lambda name=name: (gate.wait(), keystore.put(name, {"v": n}))) for name in ("ai", "backup")]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert (keystore.get("ai"), keystore.get("backup")) == ({"v": n}, {"v": n})
+
+
+def test_a_save_the_database_refuses_keeps_the_old_key(monkeypatch):
+    ai.save_settings("openai", "m", "", "sk-old")
+
+    def refuses(key, value):
+        raise sqlite3.OperationalError("database is locked")
+
+    with monkeypatch.context() as m:
+        m.setattr(db, "set_setting", refuses)
+        with pytest.raises(sqlite3.OperationalError):
+            ai.save_settings("google", "g", "", "sk-new")
+    assert ai.load_settings()["api_key"] == "sk-old"
+
+
+def test_starting_the_app_moves_the_keys(tmp_path):
+    db.set_setting("ai", {"provider": "openai", "model": "m", "base_url": "", "api_key": "sk-old"})
+    env = {**os.environ, "DATA_DIR": str(db.DATA_DIR), "SECRETS_DIR": str(tmp_path / "started")}
+    subprocess.run([sys.executable, "-c", "import main"], cwd=Path(__file__).parent.parent, env=env, check=True, timeout=60)
+    assert b"sk-old" not in _database_bytes()
+    assert json.loads((tmp_path / "started" / "secrets.json").read_text())["ai"]["api_key"] == "sk-old"

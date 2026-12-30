@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
+import threading
 from pathlib import Path
 
 import db
 
 SECRETS_DIR = Path(os.environ.get("SECRETS_DIR", "/secrets"))
+_ERASED_KEY = "keys_erased"
+# Every entry shares one file, and requests can save two of them at once.
+_lock = threading.Lock()
 
 
 def _read() -> dict:
@@ -31,14 +34,22 @@ def get(name: str) -> dict:
 
 def put(name: str, value: dict) -> None:
     """Replace one entry. An empty value removes it."""
-    data = _read()
-    data.pop(name, None)
-    if value:
-        data[name] = value
+    with _lock:
+        data = _read()
+        data.pop(name, None)
+        if value:
+            data[name] = value
+        _write(data)
+
+
+def _write(data: dict) -> None:
     SECRETS_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     SECRETS_DIR.chmod(0o700)
-    # mkstemp makes the file 0600 from the start, and the rename means a crash cannot leave half a file.
-    fd, temp = tempfile.mkstemp(dir=SECRETS_DIR)
+    # Written beside the real file and renamed, so a crash cannot leave half a file.
+    # One fixed name, so what a crash does leave is removed by the next save.
+    temp = SECRETS_DIR / "secrets.json.tmp"
+    temp.unlink(missing_ok=True)
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f)
@@ -46,8 +57,14 @@ def put(name: str, value: dict) -> None:
             os.fsync(f.fileno())
         os.replace(temp, SECRETS_DIR / "secrets.json")
     except BaseException:
-        Path(temp).unlink(missing_ok=True)
+        temp.unlink(missing_ok=True)
         raise
+    # The rename has to reach the disk before a migration erases the old copy.
+    folder = os.open(SECRETS_DIR, os.O_RDONLY)
+    try:
+        os.fsync(folder)
+    finally:
+        os.close(folder)
 
 
 def move_out_of_database() -> None:
@@ -58,5 +75,7 @@ def move_out_of_database() -> None:
 
     # Each key is saved here before it is erased there, so a crash in between loses nothing.
     moved = [ai_settings.move_key_to_keystore(), backup.move_secret_to_keystore()]
-    if any(moved):
+    # Recorded only once it worked, so a start that failed here is finished by the next one.
+    if any(moved) or not db.get_setting(_ERASED_KEY):
         db.compact()
+        db.set_setting(_ERASED_KEY, {"done": True})

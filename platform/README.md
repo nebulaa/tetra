@@ -38,7 +38,7 @@ One model powers the tutor and scores every test. Tetra is designed for a fronti
 
 API keys are stored in a Docker volume, in a file that only root in the container can read, and sent only to the provider you chose. They are never written to the database, exports or backups. The file is not encrypted, so anyone who can run Docker on your machine can read it. `docker compose down -v` deletes the volume and the keys in it; progress is kept.
 
-Versions before this one kept the key in `progress.db`. Tetra moves it out the first time it starts. Copies of `progress.db` you made earlier still contain the key: delete them, and replace the key at the provider if anyone else could have read one.
+Versions before this one kept the key in `progress.db`. Tetra moves it out the first time it starts. Copies of `progress.db` you made earlier still contain the key, and the S3 secret if you set one: delete them, and replace both at the provider if anyone else could have read a copy.
 
 A provider's safety filter sometimes declines a security question. The app says so and keeps your place, so you can say it another way.
 

@@ -173,16 +173,21 @@ def save_settings(provider: str, model: str, base_url: str, api_key: str | None,
         same = current["provider"] == provider and _address(provider, current.get("base_url")) == _address(provider, base_url)
         api_key = current.get("api_key", "") if same else ""
         expires_at = current.get("expires_at", "") if same else ""
+    previous = keystore.get(_KEY)
     _store_key(provider, base_url, api_key.strip())
-    db.set_setting(
-        _KEY,
-        {
-            "provider": provider,
-            "model": model.strip(),
-            "base_url": base_url.strip(),
-            "expires_at": expires_at,
-        },
-    )
+    try:
+        db.set_setting(
+            _KEY,
+            {
+                "provider": provider,
+                "model": model.strip(),
+                "base_url": base_url.strip(),
+                "expires_at": expires_at,
+            },
+        )
+    except BaseException:
+        keystore.put(_KEY, previous)  # the old settings still stand, so their key must too
+        raise
 
 
 def public_settings() -> dict:
