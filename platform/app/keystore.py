@@ -88,11 +88,11 @@ def move_out_of_database() -> None:
     from ai import settings as ai_settings
 
     # Each key is saved here before it is erased there, so a crash in between loses nothing.
-    # The rewrite runs on every start: it takes milliseconds, and one that failed is then always made up for.
+    # The rewrite runs on every start: it is quick on a file this small, and one that failed is then always made up for.
     for step in (ai_settings.move_key_to_keystore, backup.move_secret_to_keystore, db.compact):
         try:
             step()
-        except sqlite3.OperationalError as exc:
-            # A full disk or a busy file. A key that was there is saved here by now, so the app works.
+        except sqlite3.DatabaseError as exc:
+            # A full disk, a busy file or a damaged one. The rest of the app may still work with it.
             # A keystore that cannot be written does stop the start: the next save could lose the key.
             _log.warning("API keys may still be readable in progress.db (%s). The next start tries to erase them again.", exc)
