@@ -7,10 +7,13 @@ services:
       - "8000"
     volumes:
       - ./progress:/data
+      # API keys. A Docker volume, so that copying or syncing this folder does not copy them.
+      - secrets:/secrets
       # Point BACKUP_HOST_DIR at a folder your sync client watches to get cloud backup.
       - ${BACKUP_HOST_DIR:-./backups}:/backups
     environment:
       DATA_DIR: /data
+      SECRETS_DIR: /secrets
       BACKUP_DIR: /backups
       BACKUP_HOST_DIR: "${BACKUP_HOST_DIR:-./backups}"
       # Defaults for the AI model until one is saved on the Settings page.
@@ -34,3 +37,6 @@ services:
     depends_on:
       - api
     restart: unless-stopped
+
+volumes:
+  secrets:

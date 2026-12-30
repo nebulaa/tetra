@@ -15,6 +15,7 @@ import boss
 import content
 import db
 import game
+import keystore
 import names
 import player
 import practice_range
@@ -94,6 +95,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Tetra", lifespan=lifespan)
 
 db.init()
+keystore.move_out_of_database()
 
 
 @app.get("/sources/owasp/{filename}", response_class=HTMLResponse)

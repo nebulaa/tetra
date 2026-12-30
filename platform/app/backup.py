@@ -20,6 +20,7 @@ import zipfile
 from pathlib import Path
 
 import db
+import keystore
 
 BACKUP_DIR = Path(os.environ.get("BACKUP_DIR", "/backups"))
 ARCHIVE_VERSION = 2
@@ -79,15 +80,17 @@ def load_settings() -> dict:
         "s3": {
             "enabled": bool(s3.get("enabled", False)),
             **{field: s3.get(field, "") for field in _S3_FIELDS},
-            "secret_key": s3.get("secret_key", ""),
+            "secret_key": keystore.get(_SETTINGS_KEY).get("secret_key", ""),
         },
     }
 
 
 def save_settings(local: bool, keep: int, s3: dict) -> None:
     """`secret_key=None` keeps the stored secret."""
-    current = load_settings()
     secret = s3.get("secret_key")
+    if secret is not None:
+        secret = str(secret).strip()
+        keystore.put(_SETTINGS_KEY, {"secret_key": secret} if secret else {})
     db.set_setting(
         _SETTINGS_KEY,
         {
@@ -96,10 +99,20 @@ def save_settings(local: bool, keep: int, s3: dict) -> None:
             "s3": {
                 "enabled": bool(s3.get("enabled", False)),
                 **{field: str(s3.get(field, "")).strip() for field in _S3_FIELDS},
-                "secret_key": current["s3"]["secret_key"] if secret is None else str(secret).strip(),
             },
         },
     )
+
+
+def move_secret_to_keystore() -> bool:
+    """For a database from before the keystore. True if it had a place for a secret."""
+    saved = db.get_setting(_SETTINGS_KEY) or {}
+    if "secret_key" not in (saved.get("s3") or {}):
+        return False
+    if secret := saved["s3"].pop("secret_key"):
+        keystore.put(_SETTINGS_KEY, {"secret_key": secret})
+    db.set_setting(_SETTINGS_KEY, saved)
+    return True
 
 
 def public_settings() -> dict:

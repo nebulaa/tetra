@@ -2,8 +2,8 @@
 
 Saved in the local database from the Settings page. Before anything is saved,
 environment variables supply the defaults, so `AI_PROVIDER=... docker compose up`
-works without opening the UI. API keys never leave this machine: they are not in
-exports or backups, and the API only ever reports whether a key is set.
+works without opening the UI. API keys are kept apart, in the keystore: they are not
+in the database, exports or backups, and the API only ever reports whether a key is set.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import os
 from datetime import datetime
 
 import db
+import keystore
 
 # The one place default model names live. They date, so check them against each provider's docs now and then.
 # kind: which adapter speaks to it. base_url: OpenAI-compatible root.
@@ -109,9 +110,39 @@ def _env_defaults() -> dict:
     }
 
 
+def _address(provider: str, base_url: str | None) -> str:
+    return (base_url or "").strip().rstrip("/") or PRESETS[provider]["base_url"].rstrip("/")
+
+
+def _store_key(provider: str, base_url: str | None, api_key: str) -> None:
+    keystore.put(_KEY, {"api_key": api_key, "provider": provider, "address": _address(provider, base_url)} if api_key else {})
+
+
+def _saved() -> dict:
+    """What was saved, or the defaults, with the key that belongs to it."""
+    saved = db.get_setting(_KEY)
+    if not saved:
+        return _env_defaults()
+    # The database can be swapped for another one. A key only goes to the address it was saved for.
+    stored = keystore.get(_KEY)
+    same = (stored.get("provider"), stored.get("address")) == (saved["provider"], _address(saved["provider"], saved.get("base_url")))
+    return {**saved, "api_key": stored.get("api_key", "") if same else ""}
+
+
+def move_key_to_keystore() -> bool:
+    """For a database from before the keystore. True if it had a place for a key."""
+    saved = db.get_setting(_KEY)
+    if not saved or "api_key" not in saved:
+        return False
+    if api_key := saved.pop("api_key"):
+        _store_key(saved["provider"], saved.get("base_url"), api_key)
+    db.set_setting(_KEY, saved)
+    return True
+
+
 def load_settings() -> dict:
     """Effective settings, with preset defaults filled in."""
-    saved = db.get_setting(_KEY) or _env_defaults()
+    saved = _saved()
     preset = PRESETS[saved["provider"]]
     return {
         "provider": saved["provider"],
@@ -137,20 +168,18 @@ def save_settings(provider: str, model: str, base_url: str, api_key: str | None,
     if provider not in PRESETS:
         raise ValueError(f"Unknown provider: {provider}")
     if api_key is None:
-        current = db.get_setting(_KEY) or _env_defaults()
+        current = _saved()
         # A key sent to a new address would hand it to whoever runs that address.
-        default = PRESETS[provider]["base_url"]
-        address = lambda url: (url or "").strip().rstrip("/") or default.rstrip("/")
-        same = current["provider"] == provider and address(current.get("base_url")) == address(base_url)
+        same = current["provider"] == provider and _address(provider, current.get("base_url")) == _address(provider, base_url)
         api_key = current.get("api_key", "") if same else ""
         expires_at = current.get("expires_at", "") if same else ""
+    _store_key(provider, base_url, api_key.strip())
     db.set_setting(
         _KEY,
         {
             "provider": provider,
             "model": model.strip(),
             "base_url": base_url.strip(),
-            "api_key": api_key.strip(),
             "expires_at": expires_at,
         },
     )

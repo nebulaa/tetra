@@ -173,7 +173,7 @@ export function AiForm({ initial, onConnected }: { initial: AiSettings; onConnec
                 <a href={preset.key_url} target="_blank" rel="noopener noreferrer" className="link">Get a key</a> and set a spending limit.{" "}
               </>
             )}
-            Stored unencrypted on this machine, sent only to the provider, never in backups.
+            Stored unencrypted on this machine, apart from your progress. Sent only to the provider, never in backups.
           </p>
         </div>
       )}
